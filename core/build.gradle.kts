@@ -40,6 +40,11 @@ kotlin {
             dependsOn(jvmCommonMain)
             dependencies {
                 implementation(libs.bundletool)
+                // Bundletool still asks for older ones with known holes. slot doesn't use them itself; naming them here raises them.
+                runtimeOnly("com.google.guava:guava:33.8.0-jre")
+                runtimeOnly("com.google.protobuf:protobuf-java:3.25.9")
+                runtimeOnly("com.google.protobuf:protobuf-java-util:3.25.9")
+                runtimeOnly("org.bitbucket.b_c:jose4j:0.9.6")
                 implementation(libs.keyring)
                 val os = System.getProperty("os.name").lowercase().let { if ("mac" in it) "osx" else if ("win" in it) "windows" else "linux" }
                 runtimeOnly("com.android.tools.build:aapt2:${libs.versions.aapt2.get()}:$os")

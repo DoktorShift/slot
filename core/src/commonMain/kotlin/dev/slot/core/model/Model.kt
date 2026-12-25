@@ -36,10 +36,58 @@ data class Settings(
 @Serializable
 enum class Theme { System, Light, Dark }
 
-/** [secretsVersion] counts changes to keys and profiles; the file is current when [savedVersion] matches. */
+/** Where a saved file ended up, as far as slot can tell. */
 @Serializable
-data class Recovery(val savedAt: Long? = null, val secretsVersion: Int = 0, val savedVersion: Int = 0) {
+enum class Spot {
+    Unknown,
+    /** A folder that gets tidied up, such as Downloads or the desktop. */
+    Loose,
+    /** Anywhere else on this device. */
+    Device,
+    /** A folder that is copied to the person's cloud. */
+    Cloud,
+    /** A stick, a disk or another computer. */
+    Stick,
+    /** A project folder. What lies there ends up in public, so secrets are never written to it. */
+    Project;
+
+    /** True when the file is still there after this device is gone. */
+    val outside: Boolean get() = this == Cloud || this == Stick
+}
+
+/** How well the person is prepared for the day their device breaks. */
+enum class Safety { Nothing, Unsaved, Outdated, OnlyHere, Safe }
+
+/**
+ * [secretsVersion] counts new keys; the file is current when [savedVersion] matches. Only keys count that nobody could bring back
+ * otherwise. A warning about anything less would teach people to ignore the one that matters.
+ */
+@Serializable
+data class Recovery(
+    val savedAt: Long? = null, val secretsVersion: Int = 0, val savedVersion: Int = 0,
+    /** Lets slot find the file again and keep it current. Null where the system doesn't allow that. */
+    val place: String? = null,
+    val spot: Spot = Spot.Unknown,
+    /** The state of the keys for which a copy rests outside this device. */
+    val copyVersion: Int = -1,
+    /** When the person last opened the file with its password, as they would have to on a new device. */
+    val triedAt: Long? = null,
+    /** Reminders keep quiet until then. */
+    val quietUntil: Long = 0,
+) {
     val current: Boolean get() = secretsVersion == savedVersion
+    val safety: Safety get() = when {
+        secretsVersion == 0 -> Safety.Nothing
+        savedAt == null -> Safety.Unsaved
+        !current -> Safety.Outdated
+        !spot.outside && copyVersion != secretsVersion -> Safety.OnlyHere
+        else -> Safety.Safe
+    }
+
+    /** True when it is time to try the file: once after a month, while mistakes are still easy to mend, then twice a year. */
+    fun tryDue(now: Long): Boolean = savedAt != null && current && now > quietUntil && now - (triedAt ?: savedAt) > (if (triedAt == null) 30 else 180) * DAY
+
+    companion object { const val DAY = 24L * 3600 }
 }
 
 /** A public name people see next to an app. [id] is its public key, which the interface never shows by default. */

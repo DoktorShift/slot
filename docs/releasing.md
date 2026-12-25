@@ -32,6 +32,18 @@ python3 tools/blender/store_words.py renders store/pictures
 
 `store_screens.py` cuts the app cards out of the `home` screen, and its shadows follow the pictures in `describe`. If those pages change, bring `CARDS` and `SHOTS` up to date.
 
+## Pictures inside slot
+
+The chest, the key, the sloth on watch and the two places for a copy are `ui/src/commonMain/composeResources/drawable/safe_*.webp`. To change one, render it again and pack all of them:
+
+```
+blender -b --factory-startup -P tools/blender/safety_scenes.py -- --scene asleep --res 860 --samples 56 --out renders/asleep.png
+blender -b --factory-startup -P tools/blender/safety_scenes.py -- --scene chest --frames 0-15 --res 560 --samples 40 --out renders/chest
+python3 tools/blender/pack_safety_media.py renders ui/src/commonMain/composeResources/drawable
+```
+
+The scenes are `asleep`, `awake`, `peek`, `cloud`, `stick`, `key` and `chest`; the last one has 16 frames, from open to locked. The script prints the size of each picture. If the shape of the chest or the edge under the peeking sloth changes, bring `CHEST_SHAPE` in `Keepsakes.kt` and `PEEK_EDGE` in `Parts.kt` up to date.
+
 ## The web version
 
 Copy `webApp/build/dist/wasmJs/productionExecutable` to the host. The page already carries its security policy. Two more headers belong on the server: `X-Frame-Options: DENY` (so no other site can put slot in a frame) and `Cache-Control: no-cache` for `index.html`, `start.js` and `slot.js`.

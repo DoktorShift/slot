@@ -23,7 +23,12 @@ sealed interface Route {
     data class Thanks(val profileId: String) : Route
     /** [forApp]: the app that is assigned to the new profile. */
     data class Connect(val forApp: String? = null) : Route
-    data object SaveRecovery : Route
+    /** Everything about the recovery file on one page. */
+    data object Safety : Route
+    /** [anew]: with a new password. */
+    data class SaveRecovery(val anew: Boolean = false) : Route
+    data object CopyRecovery : Route
+    data object TryRecovery : Route
     data class Restore(val file: PickedFile? = null) : Route
     data object Settings : Route
 }

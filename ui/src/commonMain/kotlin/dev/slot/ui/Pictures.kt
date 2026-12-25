@@ -75,6 +75,8 @@ object Pictures : PictureTool {
     internal fun scale(image: ImageBitmap, longSide: Int): ImageBitmap {
         val k = longSide.toFloat() / maxOf(image.width, image.height)
         if (k >= 1f) return image
+        // In halves, because skipping most of the points in one go leaves a face full of jagged edges.
+        if (k < 0.5f) return scale(scale(image, (maxOf(image.width, image.height) + 1) / 2), longSide)
         val w = (image.width * k).roundToInt().coerceAtLeast(1)
         val h = (image.height * k).roundToInt().coerceAtLeast(1)
         return paint(w, h) { c, p -> c.drawImageRect(image, IntOffset.Zero, IntSize(image.width, image.height), IntOffset.Zero, IntSize(w, h), p) }

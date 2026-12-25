@@ -186,7 +186,7 @@ private fun Recognised(i: Intake.Ready) {
         }
         Column {
             when {
-                !i.storeChecked -> Fact(Icons.Cloud, s(Res.string.fact_offline), Tone.Warn)
+                !i.storeChecked -> Fact(Icons.CloudOff, s(Res.string.fact_offline), Tone.Warn)
                 i.plan == SealPlan.Taken -> {}
                 i.listed != null && i.existing?.isPublished != true && i.listed!!.unclaimed(ui.slot.platform.now()) -> Fact(Icons.Info, s(Res.string.fact_unclaimed))
                 i.listed != null || i.existing?.isPublished == true -> Fact(Icons.Check, s(Res.string.fact_listed), Tone.Good)

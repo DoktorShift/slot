@@ -37,6 +37,7 @@ import dev.slot.core.model.Settings
 import dev.slot.core.model.SetupNote
 import dev.slot.core.model.SlotApp
 import dev.slot.core.model.SlotState
+import dev.slot.core.model.Spot
 import dev.slot.core.model.Stop
 import dev.slot.core.model.StoredFile
 import dev.slot.core.model.Trouble
@@ -442,6 +443,9 @@ class Slot(
 
     private fun Recovery.changed() = copy(secretsVersion = secretsVersion + 1)
 
+    /** A profile that lives in a signer app only needs to be connected again, so it calls for no new file. */
+    private fun Recovery.with(c: Connected) = if (c.access is Access.OnDevice) changed() else this
+
     // Listing
 
     private suspend fun keep(r: PictureTool.Result): Picture {
@@ -501,7 +505,7 @@ class Slot(
             signers.leave(old)
             store(connected)
             val fresh = old.copy(access = connected.access)
-            update { s -> s.withProfile((s.profile(old.id) ?: old).copy(access = connected.access)).copy(recovery = s.recovery.changed()) }
+            update { s -> s.withProfile((s.profile(old.id) ?: old).copy(access = connected.access)).copy(recovery = s.recovery.with(connected)) }
             // Whatever waited for the old connection goes on over the new one.
             interrupt(state.value.apps.filter { it.profileId == old.id && it.job?.stop.asks }.map { it.id })
             resume(old.id, SIGNER_TROUBLE + Trouble.NotAdmitted)
@@ -518,7 +522,7 @@ class Slot(
             connected.publicKey, name?.trim() ?: public?.name.orEmpty(), public?.picture, image?.name, access = connected.access,
             lightning = public?.lightning.orEmpty(), announced = name == null, createdAt = platform.now(), made = name != null,
         )
-        update { it.withProfile(profile).copy(recovery = it.recovery.changed()) }
+        update { it.withProfile(profile).copy(recovery = it.recovery.with(connected)) }
         return profile
     }
 
@@ -623,7 +627,8 @@ class Slot(
     suspend fun removeProfile(id: String): Boolean {
         if (state.value.apps.any { it.profileId == id }) return false
         state.value.profile(id)?.let { signers.leave(it) }
-        update { s -> s.copy(profiles = s.profiles.filter { it.id != id }, recovery = s.recovery.changed()) }
+        // The file still holds it, which harms nobody and helps whoever changes their mind.
+        update { s -> s.copy(profiles = s.profiles.filter { it.id != id }) }
         platform.vault.remove(profileVaultId(id))
         platform.vault.remove(linkVaultId(id))
         return true
@@ -886,24 +891,75 @@ class Slot(
 
     // Recovery
 
-    suspend fun recoveryFile(password: String): ByteArray {
+    /**
+     * The file that brings everything back. [keeping]: an older one whose contents stay in it, so that replacing a file never loses a key.
+     * It is opened once before it is handed out, because nobody finds out later that it doesn't work until they need it.
+     */
+    suspend fun recoveryFile(password: String, keeping: RecoveryContent? = null): ByteArray {
         val s = state.value
         val ids = s.seals.map { it.vaultId } + s.profiles.flatMap { listOf(profileVaultId(it.id), linkVaultId(it.id)) }
-        val secrets = ids.mapNotNull { id -> platform.vault.get(id)?.let { id to Base64.encode(it) } }.toMap()
+        val secrets = keeping?.secrets.orEmpty() + ids.mapNotNull { id -> platform.vault.get(id)?.let { id to Base64.encode(it) } }.toMap()
         val names = s.apps.flatMap { a -> (listOfNotNull(a.listing.icon) + a.listing.pictures).mapNotNull { it.file?.name } } + s.profiles.mapNotNull { it.pictureFile }
         val images = names.distinct().mapNotNull { n -> platform.storage.open(n)?.let { n to Base64.encode(it.readAll()) } }.toMap()
-        // Running jobs and app files stay behind: they belong to this device and can be made again.
-        val portable = s.copy(apps = s.apps.map { it.copy(job = null, draft = null, setup = SetupNote()) }, checked = emptyList(), settings = Settings())
-        return RecoveryFile.write(RecoveryContent(platform.now(), portable, secrets, images), password)
+        // Running jobs and app files stay behind: they belong to this device and can be made again. So does the way to the file itself.
+        val portable = s.copy(
+            profiles = s.profiles + keeping?.state?.profiles.orEmpty().filter { s.profile(it.id) == null },
+            seals = s.seals + keeping?.state?.seals.orEmpty().filter { s.seal(it.id) == null },
+            apps = (s.apps + keeping?.state?.apps.orEmpty().filter { s.app(it.id) == null }).map { it.copy(job = null, draft = null, setup = SetupNote()) },
+            checked = emptyList(), settings = Settings(), recovery = Recovery(secretsVersion = s.recovery.secretsVersion),
+        )
+        val file = RecoveryFile.write(RecoveryContent(platform.now(), portable, secrets, keeping?.files.orEmpty() + images), password)
+        check(RecoveryFile.read(file, password).secrets == secrets) { "the recovery file can't be read back" }
+        return file
     }
 
     /**
-     * Notes that the file was written. The password stays in this device's vault, next to the very keys
+     * Notes that the file was written, and where. The password stays in this device's vault, next to the very keys
      * it protects, so that saving again after a change takes one click. It is never part of the file.
      */
-    suspend fun recoverySaved(password: String? = null) {
-        password?.let { platform.vault.put(RECOVERY_PASSWORD, it.encodeToByteArray()) }
-        update { it.copy(recovery = it.recovery.copy(savedAt = platform.now(), savedVersion = it.recovery.secretsVersion)) }
+    suspend fun recoverySaved(password: String? = null, spot: Spot = Spot.Unknown, place: String? = null) {
+        // Copies made earlier still open with the old password only, so they no longer count.
+        val other = password != null && password != recoveryPassword()
+        if (other) platform.vault.put(RECOVERY_PASSWORD, password!!.encodeToByteArray())
+        update { s ->
+            val r = s.recovery
+            s.copy(recovery = r.copy(savedAt = platform.now(), savedVersion = r.secretsVersion, spot = spot, place = place, copyVersion = if (other) -1 else r.copyVersion, triedAt = r.triedAt.takeIf { !other }, quietUntil = 0))
+        }
+    }
+
+    /** The person says that a copy rests somewhere else. */
+    suspend fun recoveryCopied() = update { it.copy(recovery = it.recovery.copy(copyVersion = it.recovery.secretsVersion)) }
+
+    suspend fun quietRecovery(days: Int) = update { it.copy(recovery = it.recovery.copy(quietUntil = platform.now() + days * Recovery.DAY)) }
+
+    /**
+     * Brings the saved file up to date where it lies, after a new key arrived. Touches nothing but a file that opens with the known
+     * password. False when it isn't there, for example because its stick isn't plugged in; then the person has to save again.
+     */
+    suspend fun renewRecovery(read: suspend (String) -> ByteArray?, write: suspend (String, ByteArray) -> Boolean): Boolean {
+        val place = state.value.recovery.place ?: return false
+        val version = state.value.recovery.secretsVersion
+        return quietly {
+            val password = recoveryPassword() ?: error("no password")
+            val old = RecoveryFile.read(read(place) ?: error("no file"), password)
+            check(write(place, recoveryFile(password, old))) { "not written" }
+            update { it.copy(recovery = it.recovery.copy(savedAt = platform.now(), savedVersion = version)) }
+        }
+    }
+
+    /** What a recovery file would bring back on a new device. [missing] names the apps and profiles whose key it lacks. */
+    class Trial(val apps: List<String>, val profiles: List<String>, val missing: List<String>)
+
+    /** Opens a recovery file the way a new device would, without changing anything here. Throws [RecoveryProblem]. */
+    suspend fun tryRecovery(file: ByteArray, password: String): Trial {
+        val content = RecoveryFile.open(file, password).first
+        val s = state.value
+        fun holds(a: SlotApp, from: SlotState) = from.seal(a.sealId)?.let { it.vaultId in content.secrets } == true
+        val missing = s.apps.filter { it.sealId != null && !holds(it, s) }.map { it.name } +
+            s.profiles.filter { it.access is Access.OnDevice && profileVaultId(it.id) !in content.secrets }.map { it.name }
+        val trial = Trial(content.state.apps.filter { holds(it, content.state) }.map { it.name }, content.state.profiles.map { it.name }, missing)
+        if (missing.isEmpty()) update { it.copy(recovery = it.recovery.copy(triedAt = platform.now(), quietUntil = 0)) }
+        return trial
     }
 
     suspend fun recoveryPassword(): String? = platform.vault.get(RECOVERY_PASSWORD)?.decodeToString()
@@ -925,7 +981,8 @@ class Slot(
                     else -> next
                 }
             }
-            next.copy(recovery = if (s.recovery.secretsVersion == 0) content.state.recovery.copy(savedVersion = content.state.recovery.secretsVersion, savedAt = content.createdAt) else s.recovery.changed())
+            // Whoever just opened the file has it and knows its password. Where it lies on this device is still to be seen.
+            next.copy(recovery = if (s.recovery.secretsVersion == 0) content.state.recovery.secretsVersion.let { Recovery(content.createdAt, it, it, copyVersion = it, triedAt = platform.now()) } else s.recovery.changed())
         }
     }
 

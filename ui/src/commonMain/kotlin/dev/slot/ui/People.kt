@@ -86,6 +86,7 @@ private fun NewProfile(onClose: () -> Unit) {
 fun ProfileScreen(id: String, state: SlotState) {
     val ui = LocalUi.current
     val p = state.profile(id)
+    var leaving by remember { mutableStateOf(false) }
     var exporting by remember { mutableStateOf(false) }
     var removing by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf(false) }
@@ -117,15 +118,21 @@ fun ProfileScreen(id: String, state: SlotState) {
         Group {
             Cell { Fact(Icons.Key, s(accessText(p))) }
             Cell { Detail(s(Res.string.profile_id), remember(id) { id.hexToByteArray().toNpub() }) }
-            if (p.access is Access.OnDevice) Entry(s(Res.string.profile_export), null, Icons.Open, onClick = { exporting = true })
+            if (p.access is Access.OnDevice) Entry(s(Res.string.profile_export), null, Icons.Open, onClick = { leaving = true })
         }
         if (apps.isEmpty()) Quiet(s(Res.string.remove), { removing = true }, Flush, danger = true) else Note(s(Res.string.profile_remove_blocked, p.name))
     }
     if (editing) EditProfile(p) { editing = false }
+    if (leaving) KeyLeaves(s(Res.string.profile_export), s(Res.string.key_leaves_profile), { leaving = false }) { leaving = false; exporting = true }
     if (exporting) PasswordDialog(s(Res.string.profile_export), s(Res.string.profile_export_body), { exporting = false }) { password ->
         ui.run { ui.slot.exportProfile(id, password)?.let { ui.copy(it, secret = true) } }
     }
-    if (removing) Dialog(s(Res.string.profile_remove_title, p.name), { removing = false }, s(Res.string.remove), { removing = false; ui.run { ui.slot.removeProfile(id) } }, danger = true) { Lead(s(Res.string.profile_remove_body)) }
+    if (removing) Dialog(s(Res.string.profile_remove_title, p.name), { removing = false }, s(Res.string.remove), { removing = false; ui.run { ui.slot.removeProfile(id) } }, danger = true) {
+        // What stands in the file comes back with it. Only without one is this for good.
+        val saved = state.recovery.savedAt != null && state.recovery.current
+        Lead(s(if (p.access !is Access.OnDevice) Res.string.profile_remove_signer else if (saved) Res.string.profile_remove_saved else Res.string.profile_remove_body))
+        if (!saved && p.access is Access.OnDevice) Quiet(s(Res.string.recovery_save), { removing = false; ui.nav.go(Route.SaveRecovery()) }, Flush)
+    }
 }
 
 /** Says how the search for a profile's apps on the store stands. Silent once there is something to show. */

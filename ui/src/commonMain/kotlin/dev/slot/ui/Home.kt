@@ -96,9 +96,7 @@ private fun Apps(state: SlotState) {
         onRefresh = { for (p in state.profiles) ui.slot.look(p.id, 0); for (a in out) ui.slot.refresh(a.id, 0) },
     ) {
         Notice()
-        if (state.recovery.secretsVersion > 0 && !state.recovery.current && state.apps.any { it.isPublished }) Banner(Tone.Warn, s(Res.string.recovery_nudge_title), s(Res.string.recovery_nudge_body)) {
-            Secondary(s(Res.string.recovery_save), { ui.nav.go(Route.SaveRecovery) })
-        }
+        SafetyReminder(state)
         if (open.isNotEmpty() || state.checked.isNotEmpty()) Group(title = s(Res.string.home_begun).takeIf { out.isNotEmpty() }) {
             for (c in state.checked.sortedByDescending { it.addedAt }) CheckedRow(c, state)
             for (a in open) AppRow(a, state)

@@ -33,6 +33,19 @@ class RecoveryProblem(val kind: Kind) : Exception(kind.name) {
 object RecoveryFile {
     const val EXTENSION = "slotrecovery"
     const val MIN_PASSWORD = 10
+
+    /** True for passwords that are long enough and still the first ones anybody would try. */
+    fun tooSimple(password: String): Boolean {
+        val p = password.lowercase()
+        val letters = p.filter { it.isLetter() }
+        return p.toSet().size < 5 || letters.isNotEmpty() && letters in COMMON || RUNS.any { p in it }
+    }
+
+    private val COMMON = setOf(
+        "password", "passwort", "mypassword", "meinpasswort", "passwordpassword", "passwortpasswort", "secret", "geheim", "qwerty", "qwertz", "iloveyou", "ichliebedich", "letmein",
+        "admin", "administrator", "welcome", "willkommen", "hallo", "hello", "slot", "zapstore", "recovery", "bitcoin", "nostr", "android", "test", "abc",
+    )
+    private val RUNS = listOf("0123456789012345678901234567890", "9876543210987654321098765432109876543210", "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyz", "qwertyuiopasdfghjklzxcvbnm", "qwertzuiopasdfghjklyxcvbnm")
     private const val MAGIC = "slot recovery file"
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 
@@ -79,6 +92,23 @@ object RecoveryFile {
             key.fill(0)
             plain.fill(0)
         }
+    }
+
+    /** Opens [file] with what somebody typed from a slip of paper, and says which password it was in the end. */
+    fun open(file: ByteArray, typed: String): Pair<RecoveryContent, String> {
+        val all = spellings(typed)
+        for ((i, password) in all.withIndex()) try {
+            return read(file, password) to password
+        } catch (e: RecoveryProblem) {
+            if (e.kind != RecoveryProblem.Kind.WrongPassword || i == all.lastIndex) throw e
+        }
+        throw RecoveryProblem(RecoveryProblem.Kind.WrongPassword)
+    }
+
+    /** As typed, and as slot would have suggested it: people leave out the dashes, put spaces instead or begin with a capital. */
+    private fun spellings(typed: String): List<String> {
+        val signs = typed.lowercase().filter { it.isLetterOrDigit() }
+        return listOfNotNull(typed, typed.trim(), signs.takeIf { it.length == 20 }?.chunked(4)?.joinToString("-")).distinct()
     }
 
     private fun key(password: String, salt: ByteArray, logN: Int): ByteArray {

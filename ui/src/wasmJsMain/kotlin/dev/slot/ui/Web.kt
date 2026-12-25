@@ -9,6 +9,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import dev.slot.core.model.Spot
 import dev.slot.core.platform.PickedFile
 import dev.slot.core.web.WebFile
 import kotlinx.coroutines.await
@@ -102,7 +103,13 @@ class WebHost(override val version: String) : Host {
     }
 
     override suspend fun save(name: String, bytes: ByteArray): Boolean { download(name, bytes.toInt8Array()); return true }
-    override fun open(url: String): Boolean { openTab(url); return true }
+    /** Browsers put it into the downloads and don't say more. */
+    override suspend fun keep(name: String, bytes: ByteArray, near: Spot) = Kept(Spot.Loose).also { save(name, bytes) }
+    override fun open(url: String): Boolean {
+        if (!url.startsWith("https://") && !url.startsWith("nostrconnect:") && !url.startsWith("http://localhost")) return false
+        openTab(url)
+        return true
+    }
     override fun share(text: String) = shareText(text)
     override fun copy(text: String, secret: Boolean) = copyText(text)
     override suspend fun paste(): String? = pasteText().await<JsString?>()?.toString()

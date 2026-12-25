@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import dev.slot.core.model.Profile
 import dev.slot.core.model.SlotApp
+import dev.slot.core.model.Safety
 import dev.slot.core.model.SlotState
 import dev.slot.core.platform.PickedFile
 import dev.slot.core.publish.Slot
@@ -145,7 +146,13 @@ private fun Shell(ui: Ui, state: SlotState) = BoxWithConstraints(Modifier.fillMa
         onCancel = { if (ui.viewing == null) scope.launch { seek.animateTo(ui.nav.place) } },
         onBack = { if (ui.viewing != null) ui.viewing = null else ui.nav.back(); ui.nav.canGoBack },
     )
+    LaunchedEffect(state.recovery.secretsVersion, state.recovery.place) {
+        val r = ui.slot.state.value.recovery
+        if (r.current || r.place == null) return@LaunchedEffect
+        if (ui.slot.renewRecovery(ui.host::kept, ui.host::renew)) ui.say(Res.string.recovery_renewed) else ui.unrenewed = r.secretsVersion
+    }
     CompositionLocalProvider(LocalWide provides wide, LocalCompact provides compact) {
+        ui.asking?.let { LinkCheck(it) { ui.asking = null } }
         Row(Modifier.fillMaxSize()) {
             if (wide) Sidebar(ui, state, route)
             Box(Modifier.weight(1f).fillMaxHeight()) {
@@ -342,7 +349,13 @@ private fun Screen(ui: Ui, r: Route) {
         is Route.Profile -> ProfileScreen(r.id, state)
         is Route.Thanks -> ThanksScreen(r.profileId, state)
         is Route.Connect -> ConnectScreen(r.forApp)
-        Route.SaveRecovery -> RecoverySaver(state, onSaved = { ui.nav.back() })
+        Route.Safety -> SafetyScreen(state)
+        is Route.SaveRecovery -> RecoverySaver(r.anew) {
+            // The first file goes straight on to the copy elsewhere, while the person is at it.
+            if (ui.slot.state.value.recovery.safety == Safety.OnlyHere) ui.nav.swap(Route.CopyRecovery) else ui.nav.back()
+        }
+        Route.CopyRecovery -> CopySaver(state) { ui.nav.back() }
+        Route.TryRecovery -> TryScreen()
         is Route.Restore -> RestoreScreen(r.file)
         Route.Settings -> SettingsScreen(state)
     }

@@ -36,8 +36,6 @@ import dev.slot.core.model.Profile
 import dev.slot.core.platform.Platform
 import dev.slot.core.platform.linkVaultId
 import dev.slot.core.platform.profileVaultId
-import io.ktor.client.request.get
-import io.ktor.client.statement.bodyAsText
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.NonCancellable
@@ -234,9 +232,7 @@ class Signers(private val platform: Platform, private val relays: Relays, privat
         val name = Nip05Id.parse(text) ?: throw SignerProblem(SignerProblem.Kind.BadCode)
         val client = Nip05Client(object : Nip05Fetcher {
             override suspend fun fetch(url: String): String {
-                val body = platform.http.get(url).bodyAsText()
-                check(body.length < 1_000_000) { "answer too large" }
-                return body
+                return (platform.http.fetch(url, 1_000_000) ?: error("no usable answer")).decodeToString()
             }
         })
         val signer = try {

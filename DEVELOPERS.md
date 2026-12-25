@@ -22,7 +22,7 @@ People never see any of these words. Zapstore runs on Nostr, and a "profile" in 
 | `core` | The engine, without interface: files, sealing, vault, recovery, network, publishing |
 | `ui` | Every screen, shared by all platforms (Compose Multiplatform, Material 3) |
 | `desktopApp`, `androidApp`, `webApp` | Thin shells: windows, file dialogs, notifications, background work |
-| `tools` | Texts, test store, library list, Mac packaging, Blender scenes of the sloth and of the store pictures |
+| `tools` | Texts, test store, library list, Mac packaging, Blender scenes of the sloth, the safety pages and the store pictures |
 | `store` | slot's own page on Zapstore: [texts](store/listing.md) and pictures |
 | `docs` | [How slot follows Zapstore](docs/zapstore.md), [what a package contains](docs/package.md), [how slot asks for signatures](docs/signing.md), [testing](docs/testing.md), [releasing](docs/releasing.md) |
 
@@ -90,5 +90,6 @@ A store's addresses and limits are in `core/.../net/Store.kt`. The code that spe
 - No secret in logs, errors, clipboard histories or this repository.
 - Whatever a person began is saved, step by step (`Slot.keep`, `Slot.hold`). Leaving is never a decision to throw something away.
 - slot never signs with a profile by itself, except where the key is on the device and the person started the publication.
+- What strangers can send (comments, names, pictures, links) goes through the limits in [docs/safety.md](docs/safety.md).
 - slot never re-signs an app without saying so, and never publishes again by itself after a refusal.
 - Test only with throwaway keys and the test store.

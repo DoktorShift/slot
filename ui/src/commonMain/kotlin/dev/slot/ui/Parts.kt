@@ -47,9 +47,11 @@ import dev.slot.core.publish.Slot
 import dev.slot.core.qr.QrCode
 import dev.slot.ui.res.*
 import io.ktor.client.request.get
-import io.ktor.client.statement.readRawBytes
+import dev.slot.core.net.fetch
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
@@ -349,9 +351,17 @@ private object Seen {
 /** A picture on its way: not there yet, there, or out of reach. */
 class Look(val image: ImageBitmap?, val failed: Boolean = false)
 
-/** Loads a picture kept on this device, or its public copy. */
+/** At most this many pictures from elsewhere are fetched and unfolded at a time, however many people comment. */
+private val gate = Semaphore(3)
+private const val STRANGE_BYTES = 6_000_000
+
+/** Loads a picture kept on this device, or its public copy. A small one, as with faces and icons, says how [large] it is shown. */
 @Composable
-fun rememberPicture(file: String?, url: String?): ImageBitmap? = look(Picture(file?.let { StoredFile(it, 0, "", "") }, url), 0).image
+fun rememberPicture(file: String?, url: String?, large: Dp? = null): ImageBitmap? {
+    // Two sizes are enough. Every further one would be another copy of the same face in memory.
+    val side = large?.let { with(LocalDensity.current) { it.toPx() } }?.let { if (it <= 160) 160 else 512 } ?: 0
+    return look(Picture(file?.let { StoredFile(it, 0, "", "") }, url), side).image
+}
 
 /** A picture no longer than [side] on its long side, or as it is with 0. Counting up [round] tries again. */
 @Composable
@@ -367,8 +377,11 @@ fun look(p: Picture, side: Int, round: Int = 0): Look {
         if (value.image != null) return@produceState
         val image = try {
             withContext(Dispatchers.Default) {
-                val bytes = file?.let { slot.platform.storage.open(it)?.readAll() } ?: url?.takeIf { it.startsWith("https://") || it.startsWith("http://localhost") }?.let { slot.platform.http.get(it).readRawBytes().takeIf { b -> b.size < 8_000_000 } }
-                bytes?.let(::decodePicture)?.let { if (side > 0) Pictures.scale(it, side) else it }
+                val own = file?.let { slot.platform.storage.open(it)?.readAll() }?.let { decodePicture(it) }
+                val image = own ?: url?.takeIf { it.startsWith("https://") || it.startsWith("http://localhost") }?.let { from ->
+                    gate.withPermit { slot.platform.http.fetch(from, STRANGE_BYTES)?.let { decodePicture(it, STRANGE_PIXELS) } }
+                }
+                image?.let { if (side > 0) Pictures.scale(it, side) else it }
             }
         } catch (e: CancellationException) {
             throw e
@@ -382,14 +395,14 @@ fun look(p: Picture, side: Int, round: Int = 0): Look {
 }
 
 @Composable
-fun rememberPicture(p: Picture?) = rememberPicture(p?.file?.name, p?.url)
+fun rememberPicture(p: Picture?, large: Dp? = null) = rememberPicture(p?.file?.name, p?.url, large)
 
 internal val tints = listOf(0xFF2E6F62, 0xFFB5583A, 0xFF5E4B9C, 0xFF2F6690, 0xFF97642A, 0xFF7A3E5C).map { Color(it) }
 fun tintFor(id: String): Color = tints[(id.fold(7) { a, c -> a * 31 + c.code } and 0x7fffffff) % tints.size]
 
 @Composable
 fun AppIcon(picture: Picture?, name: String, id: String, size: Dp) {
-    val image = rememberPicture(picture)
+    val image = rememberPicture(picture, size)
     val shape = RoundedCornerShape(size * 0.235f)
     if (image != null) Image(image, null, Modifier.size(size).clip(shape).border(0.5.dp, LocalExtra.current.hairline, shape), contentScale = ContentScale.Crop)
     else Letter(name, tintFor(id), size, shape)
@@ -397,7 +410,7 @@ fun AppIcon(picture: Picture?, name: String, id: String, size: Dp) {
 
 @Composable
 fun Avatar(p: Profile?, size: Dp) {
-    val image = rememberPicture(p?.pictureFile, p?.picture)
+    val image = rememberPicture(p?.pictureFile, p?.picture, size)
     // By order and not by chance, so that two of one's own profiles never look alike.
     val state by LocalSlot.current.state.collectAsState()
     val place = state.profiles.indexOfFirst { it.id == p?.id }
@@ -441,7 +454,7 @@ fun SlotApp.icon() = listing.icon
  * taken back ([danger]) is a window everywhere, because that is where people stop and read.
  */
 @Composable
-fun Dialog(title: String, onClose: () -> Unit, action: String? = null, onAction: () -> Unit = {}, enabled: Boolean = true, busy: Boolean = false, danger: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
+fun Dialog(title: String, onClose: () -> Unit, action: String? = null, onAction: () -> Unit = {}, enabled: Boolean = true, busy: Boolean = false, danger: Boolean = false, safe: String? = null, onSafe: () -> Unit = onClose, peek: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
     if (LocalCompact.current && !danger) {
         val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
         ModalBottomSheet(onClose, sheetState = sheet, containerColor = MaterialTheme.colorScheme.surface, contentColor = MaterialTheme.colorScheme.onSurface) {
@@ -459,15 +472,25 @@ fun Dialog(title: String, onClose: () -> Unit, action: String? = null, onAction:
             }
         }
     } else ModalWindow(onDismissRequest = onClose, properties = DialogProperties()) {
-        Surface(Modifier.widthIn(max = 480.dp).fillMaxWidth(), shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surface) {
-            Column(Modifier.verticalScroll(rememberScrollState()).padding(26.dp), Arrangement.spacedBy(18.dp)) {
+        Box(contentAlignment = Alignment.TopCenter) {
+        Surface(Modifier.padding(top = if (peek) PEEK * PEEK_EDGE else 0.dp).widthIn(max = 480.dp).fillMaxWidth(), shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surface) {
+            Column(Modifier.verticalScroll(rememberScrollState()).padding(26.dp).padding(top = if (peek) 8.dp else 0.dp), Arrangement.spacedBy(18.dp)) {
                 Title(title)
                 content()
                 FlowRow(Modifier.fillMaxWidth().padding(top = 4.dp), Arrangement.spacedBy(8.dp, Alignment.End), itemVerticalAlignment = Alignment.CenterVertically) {
-                    Quiet(s(if (action == null) Res.string.close else Res.string.cancel), onClose)
-                    if (action != null) Primary(action, onAction, enabled = enabled, busy = busy, danger = danger)
+                    if (safe != null && action != null) { Quiet(action, onAction, enabled = enabled, danger = danger); Primary(safe, onSafe) }
+                    else {
+                        Quiet(s(if (action == null) Res.string.close else Res.string.cancel), onClose)
+                        if (action != null) Primary(action, onAction, enabled = enabled, busy = busy, danger = danger)
+                    }
                 }
             }
         }
+        if (peek) Sloth(Res.drawable.safe_peek, PEEK)
+        }
     }
 }
+
+/** The sloth holds on to a window's upper edge and reads along. The edge crosses its picture at this share of the height. */
+private val PEEK = 118.dp
+private const val PEEK_EDGE = 0.776f

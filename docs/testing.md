@@ -5,6 +5,7 @@ Everything needs a Java 21 JDK. Android also needs the Android SDK.
 | What | Command | Needs |
 | --- | --- | --- |
 | Engine: files, sealing, recovery, publishing | `./gradlew :core:desktopTest` | The test store for `StoreTest` and one part of `SignerTest`, otherwise those are skipped |
+| Links, pictures from strangers, places for the recovery file | `./gradlew :core:desktopTest --tests '*SafetyTest'` and `./gradlew :desktopApp:test --tests '*PlacesTest'` | |
 | Same records as Zapstore's own tool | the same, with `ZSP=/path/to/zsp` | [zsp 2.2.0](https://github.com/zapstore/zsp) |
 | A person's way through the app, with pictures | `./gradlew :desktopApp:test` | The test store, and about 3 GB of free memory |
 

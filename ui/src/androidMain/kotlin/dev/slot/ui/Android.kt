@@ -25,10 +25,10 @@ import java.util.Locale
 actual val canDrop = false
 
 /** Large photos are read at a reduced size: a phone has little memory to spare for one picture. */
-actual fun decodePicture(bytes: ByteArray): ImageBitmap? {
+actual fun decodePicture(bytes: ByteArray, most: Long): ImageBitmap? {
     val size = BitmapFactory.Options().apply { inJustDecodeBounds = true }
     BitmapFactory.decodeByteArray(bytes, 0, bytes.size, size)
-    if (size.outWidth <= 0 || size.outHeight <= 0) return null
+    if (size.outWidth <= 0 || size.outHeight <= 0 || size.outWidth.toLong() * size.outHeight > most) return null
     var sample = 1
     while (maxOf(size.outWidth, size.outHeight) / (sample * 2) >= 2200) sample *= 2
     return BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = sample; inPreferredConfig = Bitmap.Config.ARGB_8888 })?.asImageBitmap()
