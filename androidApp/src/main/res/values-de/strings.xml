@@ -1,0 +1,7 @@
+<resources>
+    <string name="channel_news">Deine Apps</string>
+    <string name="channel_news_about">Wenn eine App live ist oder dich braucht</string>
+    <string name="channel_work">Veröffentlichen</string>
+    <string name="channel_work_about">Sichtbar, während slot eine App sendet</string>
+    <string name="working">%1$s wird veröffentlicht</string>
+</resources>

@@ -1,0 +1,8 @@
+<resources>
+    <string name="app_name" translatable="false">slot</string>
+    <string name="channel_news">Your apps</string>
+    <string name="channel_news_about">When an app is live or needs you</string>
+    <string name="channel_work">Publishing</string>
+    <string name="channel_work_about">Shown while slot sends an app</string>
+    <string name="working">Publishing %1$s</string>
+</resources>

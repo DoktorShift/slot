@@ -1,0 +1,94 @@
+<p align="center"><img src="docs/images/slot.png" width="120" alt=""></p>
+
+<h1 align="center">slot</h1>
+
+<p align="center"><b>You built an app. slot puts it where people can get it.</b></p>
+
+Maybe you made your app with an AI tool, maybe you wrote it yourself. Either way you now have a file, and you want other people to use it. slot takes that file and puts it on [Zapstore](https://zapstore.dev), a free app store for Android phones.
+
+You don't need an account, an email address or any technical knowledge.
+
+<p align="center"><img src="docs/images/live.png" width="700" alt="slot shows a sloth holding a parcel and the words: Tidewatch is out in the world"></p>
+
+## What you need
+
+- **Your app as a file.** Its name ends in `.apk` or `.aab`. In your app tool, look for *Export*, *Build* or *Download app*.
+- **A Mac with an Apple chip (M1 or newer) or an Android phone** (Android 8 or newer).
+
+Windows and Linux will follow.
+
+## Get slot
+
+Open the [latest release](../../releases/latest) and download the file for your device.
+
+### On a Mac
+
+1. Download the file that ends in `.dmg` and open it.
+2. Drag slot into your *Applications* folder.
+3. Open slot. The first time, your Mac will say that it can't check who made it. Click **Done**.
+4. Open **System Settings → Privacy & Security**, scroll down and click **Open Anyway** next to slot.
+
+You only do this once. Your Mac asks because this early version isn't registered with Apple yet.
+
+### On an Android phone
+
+1. Download the file that ends in `.apk` and tap it.
+2. If your phone asks, allow your browser to install apps.
+3. Tap **Install**.
+
+## Put your first app out there
+
+1. **Add your file.** Drag it onto slot, or choose it. slot checks whether it will run on today's phones. If something is wrong, slot tells you what, and gives you a sentence you can paste into your app tool to fix it.
+2. **Say who it's from.** You, your business or your project. People see this name next to your app.
+3. **Save your recovery file.** More on this below. It matters.
+4. **Describe your app.** One sentence and two or three pictures are enough.
+5. **Publish.** slot does the rest and tells you when your app is live. You get a link and a code to share.
+
+If you're new, Zapstore has to let you in first. slot prepares the request for you and carries on by itself once you're in.
+
+## Keep your recovery file safe
+
+When you publish, slot gives you one file and asks you for a password.
+
+> **This file is the only way back to your apps if you lose your computer or phone.** Nobody else has a copy, and nobody can reset the password. Not even us.
+
+Put a copy somewhere else, such as a USB stick or your cloud folder, and write the password down.
+
+## Afterwards
+
+- **New version?** Give slot the new file and write what changed. People get the update on their phones.
+- **Want to change the text or pictures?** Do it any time, without a new file.
+- **Comments?** Read and answer them in slot.
+- **Changed your mind?** You can take your app off the store again.
+- **Somebody wants to thank you?** People can send you a little Bitcoin from your app's page. slot shows you how to get your own address for it, step by step.
+
+## Questions
+
+**What does it cost?**
+slot costs nothing and takes no share of anything. Zapstore's terms mention a one-time fee for some new publishers. If there is one, slot shows it before you decide.
+
+**Will my app be in the Google Play Store too?**
+No. slot publishes to Zapstore. Your app can be in both.
+
+**What do people need to install my app?**
+An Android phone with Android 10 or newer and the free Zapstore app.
+
+**Where is my data?**
+On your device. slot has no server. Your app, its description and the name you chose become public when you publish. Nothing else does.
+
+**Can somebody else publish an update to my app?**
+No. Your app carries a seal that only you have. slot makes it for you and keeps it on your device.
+
+## This is version 0.1.0
+
+It is the first version, and you should know what that means:
+
+- It was tested against a copy of Zapstore's server, not yet with a real publication.
+- The Android version hasn't been tried on a phone yet. If you like to be first, it's for you.
+- Try it with an app you can afford to experiment with first.
+
+Something doesn't work? [Tell us here](../../issues), in your own words.
+
+---
+
+Want to look inside or build it yourself? Read [DEVELOPERS.md](DEVELOPERS.md).

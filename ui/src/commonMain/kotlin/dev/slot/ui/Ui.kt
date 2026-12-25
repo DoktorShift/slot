@@ -1,0 +1,99 @@
+package dev.slot.ui
+
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.runtime.staticCompositionLocalOf
+import dev.slot.core.model.Access
+import dev.slot.core.model.Profile
+import dev.slot.core.model.SlotApp
+import dev.slot.core.net.SignerProblem
+import dev.slot.core.net.StoreUnreachable
+import dev.slot.core.platform.PickedFile
+import dev.slot.core.platform.SealFailed
+import dev.slot.core.publish.RecoveryFile
+import dev.slot.core.publish.Slot
+import dev.slot.ui.res.*
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.getString
+
+val LocalUi = staticCompositionLocalOf<Ui> { error("no ui") }
+
+/** Shared by all screens: where we are, and how to do things that take a moment or may fail. */
+class Ui(val slot: Slot, val host: Host, val scope: CoroutineScope, val snacks: SnackbarHostState) {
+    val nav = Navigator()
+
+    /** Runs [block]; whatever goes wrong is explained in one sentence. */
+    fun run(block: suspend () -> Unit): Job = scope.launch {
+        try {
+            block()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Throwable) {
+            snacks.currentSnackbarData?.dismiss()
+            snacks.showSnackbar(getString(explain(e)))
+        }
+    }
+
+    fun say(text: StringResource, vararg args: Any) {
+        scope.launch {
+            val words = getString(text, *args)
+            snacks.currentSnackbarData?.dismiss()
+            snacks.showSnackbar(words)
+        }
+    }
+
+    fun copy(text: String, secret: Boolean = false, said: StringResource = Res.string.copied) {
+        host.copy(text, secret)
+        say(said)
+    }
+
+    fun addFile() = run { host.pick(Pick.App).firstOrNull()?.let(::receive) }
+    fun openRecovery() = run { host.pick(Pick.Recovery).firstOrNull()?.let { nav.go(Route.Restore(it)) } }
+
+    /** A file from a picker, a drop, a share sheet or a double click in the file manager. */
+    fun receive(file: PickedFile) {
+        val r = if (file.name.endsWith("." + RecoveryFile.EXTENSION, ignoreCase = true)) Route.Restore(file) else Route.Check(file)
+        if (nav.current is Route.Check || nav.current is Route.Restore) nav.swap(r) else nav.go(r)
+    }
+
+    /** Opens an app where it needs attention: its publication, its setup, or its page. */
+    fun openApp(app: SlotApp) = nav.root(
+        when {
+            app.job != null -> Route.Progress(app.id)
+            app.draft != null -> Route.Setup(app.id)
+            else -> Route.App(app.id)
+        },
+    )
+
+    fun appLink(id: String) = slot.config.appLink(id)
+}
+
+fun explain(e: Throwable): StringResource = when (e) {
+    is SealFailed -> when (e.reason) {
+        SealFailed.Reason.WrongPassword -> Res.string.wrong_password
+        SealFailed.Reason.NotAKeyFile, SealFailed.Reason.UnsupportedKey, SealFailed.Reason.SeveralKeys -> Res.string.wrong_key_file
+        SealFailed.Reason.WrongKey -> Res.string.wrong_key_other
+        SealFailed.Reason.CannotConvert, SealFailed.Reason.NotSigned, SealFailed.Reason.WrongResult -> Res.string.error_convert
+        SealFailed.Reason.NoSpace -> Res.string.error_space
+    }
+    is SignerProblem -> when (e.kind) {
+        SignerProblem.Kind.Silent -> Res.string.trouble_signer_silent
+        SignerProblem.Kind.Declined -> Res.string.trouble_signer_declined
+        SignerProblem.Kind.WrongIdentity -> Res.string.trouble_signer_wrong
+        SignerProblem.Kind.Missing -> Res.string.connect_error_missing
+        SignerProblem.Kind.BadCode -> Res.string.connect_error_code
+        SignerProblem.Kind.BadPassword -> Res.string.wrong_password
+    }
+    is StoreUnreachable -> Res.string.error_offline
+    else -> Res.string.error_generic
+}
+
+fun accessText(p: Profile): StringResource = when (p.access) {
+    Access.OnDevice -> Res.string.profile_on_device
+    is Access.Remote -> Res.string.profile_remote
+    is Access.PhoneSigner -> Res.string.profile_phone
+    Access.Browser -> Res.string.profile_browser
+}

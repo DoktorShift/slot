@@ -1,0 +1,27 @@
+package dev.slot.core.apk
+
+/** Signing certificates whose private key is public. Zapstore refuses them, so slot always replaces them. */
+object KnownKeys {
+    val public: Set<String> = setOf(
+        "fac61745dc0903786fb9ede62a962b399f7348f0bb6f899b8332667591033b9c",
+        "a40da80a59d170caa950cf15c18c454d47a39b26989d8b640ecd745ba71bf5dc",
+        "c8a2e9bccf597c2fb6dc66bee293fc13f2fc47ec77bc6b2b0d52c11f51192ab8",
+        "28bbfe4a7b97e74681dc55c2fbb6ccb8d6c74963733f6af6ae74d8c3a6e879fd",
+        "465983f7791f2abeb43ea2cbdc7f21a8260b72bc08a55c839fc1a43bc741a81e",
+        "e1dbadce60dc080d15b58a014b0dcf9400e24de23fa00b287a5a982bfebda2ee",
+        "a6ccc500ff0e7421200eb66a7fe174ef1b00e52ca91727070cbedf061ff76c35",
+        "fae9122a8721d6e2a196d2224dffcf773c9127e2bb956cbddb40b009192ffdfd",
+        "abf21f9e2af1d881cc673fddcefa6ed9c269a437bd64b279cf45844cfd589126",
+        "ce7b2b47ae2b7552c8f92cc29124279883041fb623a5f194a82c9bf15d492aa0",
+        "2464ddfefa071f268ea7667123df05ead2293272ff2a64d9cee021c38b46c6af",
+        "2bfa22964760a25d99ab9a14910e44fe2063b51d5b4ac2e4282573ce94996aa3",
+        "34df0e7a9f1cf1892e45c056b4973cd81ccf148a4050d11aea4ac5a65f900a42",
+        "369c38b18401ea16785f11720e37d7a2bc5a4d209e76955c0858ea469ad62fdf",
+        "4274243d7a954ac6482866f0cc67ca1843ca94d68a0ee53f837d6740a8134421",
+        "5304915c4bb7baca28776231993996fde1baffcbbe6500fb0fc7f2d3a2888cb7",
+        "9200c550f2374706eff37e3a8674bc03aeba8b25c052de638972ab94365af0a2",
+        "9fc510e167d8d312e758273285414e77edac9fed944741f5682be92501f095d4",
+        "a7a0e10a61a5af93624376df60e9def9436358f50aa6174e5423633b856e2be1",
+        "b01dcea669eefdd991fc6a24678a8b6e6a6d0ad8986950328c69d0eea1dec0d5",
+    )
+}

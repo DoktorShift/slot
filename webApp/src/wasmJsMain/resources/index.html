@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en" data-version="@version@">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+  <!-- Only slot's own code runs here. It may talk to the store, picture servers and signers, all over encrypted connections. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; connect-src 'self' https: wss:; img-src 'self' data: blob: https:; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="no-referrer">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#FAFBF8" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#101A15" media="(prefers-color-scheme: dark)">
+  <meta name="description" content="Publish your Android app and keep it up to date.">
+  <title>slot</title>
+  <link rel="icon" type="image/png" sizes="32x32" href="Slot-32.png">
+  <link rel="apple-touch-icon" href="Slot-192.png">
+  <link rel="manifest" href="slot.webmanifest">
+  <link rel="stylesheet" href="slot.css">
+</head>
+<body>
+  <main id="wait" role="status">
+    <img src="Slot-192.png" width="88" height="88" alt="">
+    <p id="words" hidden></p>
+    <button id="again" type="button" hidden></button>
+  </main>
+  <div id="slot"></div>
+  <script src="start.js"></script>
+</body>
+</html>

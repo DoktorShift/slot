@@ -1,0 +1,11 @@
+:root { --ground: #FAFBF8; --ink: #13211B; --accent: #5B21B6; --on: #fff; }
+@media (prefers-color-scheme: dark) { :root { --ground: #101A15; --ink: #E6EEE8; --accent: #C4AAF8; --on: #2C0B69; } }
+html, body { margin: 0; height: 100%; overflow: hidden; background: var(--ground); color: var(--ink); font: 17px/1.5 system-ui, sans-serif; overscroll-behavior: none; }
+#slot { position: fixed; inset: 0; }
+#wait { position: fixed; inset: 0; z-index: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 20px; padding: 24px; text-align: center; background: var(--ground); transition: opacity .25s; }
+#wait.gone { opacity: 0; pointer-events: none; }
+#wait img { border-radius: 21px; }
+#wait p { margin: 0; max-width: 26em; }
+#wait button { font: inherit; font-weight: 600; color: var(--on); background: var(--accent); border: 0; border-radius: 99px; padding: 12px 26px; cursor: pointer; }
+#wait button:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+@media (prefers-reduced-motion: reduce) { #wait { transition: none; } }

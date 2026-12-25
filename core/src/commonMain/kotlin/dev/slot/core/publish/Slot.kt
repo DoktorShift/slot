@@ -1,0 +1,692 @@
+package dev.slot.core.publish
+
+import com.vitorpamplona.quartz.nip19Bech32.toNpub
+import com.vitorpamplona.quartz.nip49PrivKeyEnc.Nip49
+import dev.slot.core.apk.AppFacts
+import dev.slot.core.apk.AppFile
+import dev.slot.core.apk.FileKind
+import dev.slot.core.apk.FileProblem
+import dev.slot.core.apk.IconParts
+import dev.slot.core.apk.Inspection
+import dev.slot.core.io.hexToBytes
+import dev.slot.core.io.readAll
+import dev.slot.core.io.sha256
+import dev.slot.core.io.toHex
+import dev.slot.core.model.Access
+import dev.slot.core.model.Door
+import dev.slot.core.model.Draft
+import dev.slot.core.model.GoogleChoice
+import dev.slot.core.model.Job
+import dev.slot.core.model.JobKind
+import dev.slot.core.model.Listing
+import dev.slot.core.model.Picture
+import dev.slot.core.model.Profile
+import dev.slot.core.model.Recovery
+import dev.slot.core.model.Seal
+import dev.slot.core.model.Settings
+import dev.slot.core.model.SlotApp
+import dev.slot.core.model.SlotState
+import dev.slot.core.model.StoredFile
+import dev.slot.core.net.Catalog
+import dev.slot.core.net.Comment
+import dev.slot.core.net.Connected
+import dev.slot.core.net.Events
+import dev.slot.core.net.Feedback
+import dev.slot.core.net.Files
+import dev.slot.core.net.ListedApp
+import dev.slot.core.net.Relays
+import dev.slot.core.net.Signers
+import dev.slot.core.net.StoreConfig
+import dev.slot.core.net.StoreUnreachable
+import dev.slot.core.net.Thanks
+import dev.slot.core.net.ThanksAddress
+import dev.slot.core.platform.PickedFile
+import dev.slot.core.platform.Platform
+import dev.slot.core.platform.SealFailed
+import dev.slot.core.platform.SealSecret
+import dev.slot.core.platform.linkVaultId
+import dev.slot.core.platform.profileVaultId
+import dev.slot.core.platform.vaultId
+import io.ktor.http.encodeURLParameter
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.Json
+import kotlin.io.encoding.Base64
+
+/** What has to happen to a file's seal before phones will accept it. */
+enum class SealPlan {
+    /** The file already carries the right seal and slot can prove who owns it. */
+    Keep,
+
+    /** Nobody can have this app yet as an update path: slot makes the app its own seal. */
+    Create,
+
+    /** Another tool sealed the file. Only the person knows whether anyone already installed it. */
+    Ask,
+
+    /** slot holds this app's seal and puts it on the new file. */
+    Reapply,
+
+    /** Phones expect a seal that isn't on this device. */
+    KeyNeeded,
+
+    /** This app id belongs to someone else on the store. */
+    Taken,
+}
+
+sealed interface Intake {
+    class Unusable(val fileName: String, val problem: FileProblem) : Intake
+
+    class Ready(
+        val file: PickedFile, val facts: AppFacts, val plan: SealPlan, val existing: SlotApp?,
+        /** The store's entry, when it has one. */
+        val listed: ListedApp?,
+        /** False when the store couldn't be asked. Publishing checks again. */
+        val storeChecked: Boolean,
+        /** The certificate phones expect, when there is one. */
+        val expected: String?,
+        /**
+         * Set when phones would ignore this file as an update because its build number isn't higher
+         * than the last one, and slot can't raise it since the app's key isn't on this device.
+         */
+        val needsBuild: Long? = null,
+    ) : Intake
+}
+
+/** What became of the saved state when slot started. */
+enum class LoadNotice { None, Restored, Lost }
+
+/** Turns launcher icons and photos into pictures the store accepts. Implemented by the interface layer. */
+interface PictureTool {
+    class Result(val bytes: ByteArray, val mime: String, val width: Int, val height: Int)
+
+    suspend fun icon(parts: IconParts): Result?
+    suspend fun square(picture: ByteArray): Result?
+    suspend fun screenshot(picture: ByteArray): Result?
+}
+
+/** All of slot's abilities, without any interface. */
+class Slot(
+    val platform: Platform,
+    val config: StoreConfig,
+    private val pictures: PictureTool,
+    private val scope: CoroutineScope,
+) : StateHolder {
+    private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
+    private val lock = Mutex()
+    private val current = MutableStateFlow(SlotState())
+    private val ready = MutableStateFlow(false)
+    override val state: StateFlow<SlotState> = current.asStateFlow()
+    val loaded: StateFlow<Boolean> = ready.asStateFlow()
+
+    /** Set when the saved state was damaged. The interface tells the person once. */
+    val notice = MutableStateFlow(LoadNotice.None)
+
+    val relays = Relays(platform.http, scope)
+    val signers = Signers(platform, relays, config)
+    val catalog = Catalog(relays, platform.http, config)
+    private val files = Files(platform.http, platform.uploader, config)
+    val publisher = Publisher(platform, this, relays, signers, files, catalog, config)
+    private val running = HashSet<String>()
+    private val refreshed = HashMap<String, Long>()
+    private val renewed = HashMap<String, Long>()
+
+    /**
+     * Reads the saved state. A damaged file never stops slot: it is set aside, and the copy from the
+     * last good start takes its place. Keys are in the vault and aren't affected.
+     */
+    suspend fun load() = lock.withLock {
+        if (ready.value) return@withLock
+        val text = platform.storage.readText(STATE)
+        val good = text?.let(::parse)
+        val found = good ?: platform.storage.readText(BACKUP)?.let(::parse)
+        if (text != null && good == null) {
+            platform.storage.writeText("slot-damaged-${platform.now()}.json", text)
+            notice.value = if (found != null) LoadNotice.Restored else LoadNotice.Lost
+        } else if (text == null && found != null) notice.value = LoadNotice.Restored
+        if (found != null) {
+            current.value = found
+            platform.storage.writeText(BACKUP, json.encodeToString(SlotState.serializer(), found))
+            if (good == null) platform.storage.writeText(STATE, json.encodeToString(SlotState.serializer(), found))
+        }
+        // Without a readable state nothing can be told apart from leftovers, so nothing is removed.
+        if (notice.value == LoadNotice.None) sweep()
+        relays.start()
+        ready.value = true
+    }
+
+    private fun parse(text: String): SlotState? = runCatching { json.decodeFromString(SlotState.serializer(), text) }.getOrNull()
+
+    /** Removes files an interrupted import or an earlier version left behind. */
+    private suspend fun sweep() {
+        val s = current.value
+        val used = s.apps.flatMap { a -> listOfNotNull(a.draft?.file?.name, a.listing.icon?.file?.name) + a.listing.pictures.mapNotNull { it.file?.name } + a.job?.uploads.orEmpty().map { it.file.name } } +
+            s.profiles.mapNotNull { it.pictureFile }
+        for (name in platform.storage.list()) {
+            val ours = name.startsWith("in-") || name.startsWith("app-") || name.startsWith("picture-")
+            if (ours && name !in used) runCatching { platform.storage.delete(name) }.onFailure { if (it is CancellationException) throw it }
+        }
+    }
+
+    override suspend fun update(change: (SlotState) -> SlotState) = lock.withLock {
+        val next = change(current.value)
+        if (next != current.value) {
+            platform.storage.writeText(STATE, json.encodeToString(SlotState.serializer(), next))
+            current.value = next
+        }
+    }
+
+    // Files
+
+    suspend fun inspect(file: PickedFile): Intake {
+        val facts = when (val seen = AppFile.inspect(file)) {
+            is Inspection.Unusable -> return Intake.Unusable(file.name, seen.problem)
+            is Inspection.App -> seen.facts
+        }
+        facts.problems.firstOrNull()?.let { return Intake.Unusable(file.name, it) }
+        val existing = state.value.app(facts.packageId)
+        val lookup = runCatching { catalog.find(facts.packageId) }.onFailure { if (it is CancellationException) throw it }
+        val listed = lookup.getOrNull()
+        val expected = existing?.certificate ?: listed?.certificate
+        val plan = plan(facts, existing, listed, expected)
+        val newest = history(existing, listed).firstOrNull()?.versionCode ?: 0
+        val sealHere = state.value.seals.any { it.sha256 == expected } && platform.sealer != null
+        val needsBuild = (newest + 1).takeIf { plan == SealPlan.Keep && !sealHere && facts.versionCode <= newest && !claims(existing, listed) }
+        return Intake.Ready(file, facts, plan, existing, listed, lookup.isSuccess, expected, needsBuild)
+    }
+
+    private fun history(existing: SlotApp?, listed: ListedApp?) = Publisher.merge(existing?.releases.orEmpty(), listed?.releases.orEmpty())
+
+    /** The first release here may repeat a build the store already found in public. */
+    private fun claims(existing: SlotApp?, listed: ListedApp?) = existing?.isPublished != true && listed != null && state.value.profiles.none { it.id == listed.publisher }
+
+    private fun plan(facts: AppFacts, existing: SlotApp?, listed: ListedApp?, expected: String?): SealPlan {
+        val s = state.value
+        val mine = s.profiles.map { it.id }.toSet()
+        val signature = facts.signature
+        fun holds(certificate: String?) = certificate != null && s.seals.any { it.sha256 == certificate }
+        if (expected != null) {
+            val proof = listed?.ownerProof(platform.now())
+            val provable = holds(expected) || (proof != null && (proof.owner in mine || proof.delegate in mine))
+            if (signature?.sha256 == expected || expected in signature?.ancestorHashes.orEmpty()) return if (provable) SealPlan.Keep else SealPlan.KeyNeeded
+            if (holds(expected)) return SealPlan.Reapply
+            return if (existing != null) SealPlan.KeyNeeded else SealPlan.Taken
+        }
+        // Never published. A seal chosen earlier for a draft stays with the app.
+        s.seal(existing?.sealId)?.let { return if (signature?.sha256 == it.sha256) SealPlan.Keep else SealPlan.Reapply }
+        if (signature == null || facts.hasTestSeal) return SealPlan.Create
+        return if (holds(signature.sha256)) SealPlan.Keep else SealPlan.Ask
+    }
+
+    /**
+     * Copies the file into slot, puts the right seal on it and prepares the listing.
+     * [importedKey] is the key file's content when the person brought their own.
+     */
+    suspend fun accept(intake: Intake.Ready, importedKey: SealSecret? = null, onProgress: (Float) -> Unit = {}): SlotApp {
+        val facts = intake.facts
+        val now = platform.now()
+        val incoming = "in-$now-${facts.packageId}"
+        platform.storage.import(incoming, intake.file) { onProgress(0.3f * it / facts.size.coerceAtLeast(1)) }
+        try {
+            val s = state.value
+            val known = s.seals.firstOrNull { it.sha256 == (intake.expected ?: facts.signature?.sha256) } ?: s.seal(intake.existing?.sealId)
+            val seal: Seal? = when {
+                importedKey != null -> {
+                    val own = importedKey.certificate.let { sha256(it).toHex() }
+                    if (intake.expected != null && own != intake.expected) throw SealFailed(SealFailed.Reason.WrongKey)
+                    remember(importedKey, imported = true)
+                }
+                intake.plan == SealPlan.Create || intake.plan == SealPlan.Ask -> {
+                    val sealer = platform.sealer ?: throw SealFailed(SealFailed.Reason.UnsupportedKey)
+                    remember(sealer.create(facts.name), imported = false)
+                }
+                intake.plan == SealPlan.Reapply -> known ?: throw SealFailed(SealFailed.Reason.NotAKeyFile)
+                intake.plan == SealPlan.Keep -> known
+                else -> throw SealFailed(SealFailed.Reason.NotAKeyFile)
+            }
+            val history = history(intake.existing, intake.listed)
+            val newest = history.maxOfOrNull { it.versionCode } ?: 0
+            val alreadySealed = seal == null || facts.signature?.sha256 == seal.sha256
+            val claimsSame = claims(intake.existing, intake.listed)
+            val raise = if (!alreadySealed || (seal != null && facts.versionCode <= newest && !claimsSame)) {
+                (newest + 1).takeIf { facts.versionCode <= newest && !claimsSame }
+            } else null
+            val stored: StoredFile
+            if (alreadySealed && raise == null && facts.kind == FileKind.Apk) {
+                val name = "app-${facts.packageId}-${facts.versionCode}-$now.apk"
+                val source = platform.storage.open(incoming)!!
+                platform.storage.import(name, source) { onProgress(0.3f + 0.5f * it / facts.size.coerceAtLeast(1)) }
+                stored = describe(name)
+            } else {
+                val sealer = platform.sealer ?: throw SealFailed(SealFailed.Reason.UnsupportedKey)
+                val name = "app-${facts.packageId}-${raise ?: facts.versionCode}-$now.apk"
+                val secret = SealSecret(platform.vault.get(seal!!.vaultId) ?: throw SealFailed(SealFailed.Reason.NotAKeyFile), Base64.decode(seal.certificate), seal.algorithm)
+                sealer.seal(StoredFile(incoming, facts.size, "", ""), name, secret, facts.kind == FileKind.Bundle, raise) { onProgress(0.3f + 0.6f * it) }
+                stored = describe(name)
+            }
+            val final = (AppFile.inspect(platform.storage.open(stored.name)!!) as? Inspection.App)?.facts ?: throw SealFailed(SealFailed.Reason.WrongResult)
+            if (final.problems.isNotEmpty() || final.packageId != facts.packageId) throw SealFailed(SealFailed.Reason.WrongResult)
+            val verified = platform.sealer?.verify(stored) ?: final.signature?.sha256
+            if (verified == null || (seal != null && verified != seal.sha256) || verified != final.signature?.sha256) {
+                platform.storage.delete(stored.name)
+                throw SealFailed(SealFailed.Reason.NotSigned)
+            }
+            onProgress(0.95f)
+            val sameName = history.any { it.versionName == final.versionName && it.versionCode != final.versionCode }
+            val draft = Draft(
+                stored, intake.file.name, facts.kind, if (sameName) "${final.versionName}+${final.versionCode}" else final.versionName, final.versionCode,
+                final.minSdk, final.targetSdk, final.abis, final.permissions, verified, final.signature.ancestorHashes,
+                raisedFrom = facts.versionCode.takeIf { raise != null }, sealed = !alreadySealed, hints = if (alreadySealed) emptySet() else facts.hints,
+                notes = intake.existing?.draft?.notes.orEmpty(), addedAt = now,
+            )
+            val old = intake.existing?.draft?.file?.name
+            val icon = if (intake.existing?.listing?.icon == null && intake.listed?.listing?.icon == null) facts.icon?.let { pictures.icon(it) }?.let { keep(it) } else null
+            update { st ->
+                val base = st.app(facts.packageId) ?: SlotApp(
+                    facts.packageId, facts.name, certificate = intake.listed?.certificate, releases = intake.listed?.releases.orEmpty(),
+                    listing = intake.listed?.listing ?: Listing(name = facts.name), createdAt = now, unclaimed = claimsSame,
+                )
+                st.withApp(
+                    base.copy(
+                        releases = history, name = base.listing.name.ifBlank { facts.name }, sealId = seal?.id ?: base.sealId, draft = draft, removed = false,
+                        listing = if (base.listing.icon == null && icon != null) base.listing.copy(icon = icon) else base.listing,
+                        job = base.job?.takeIf { !it.finished && it.kind != JobKind.Release },
+                    ),
+                )
+            }
+            if (old != null && old != stored.name) platform.storage.delete(old)
+            onProgress(1f)
+            return state.value.app(facts.packageId)!!
+        } finally {
+            platform.storage.delete(incoming)
+        }
+    }
+
+    private suspend fun describe(name: String): StoredFile {
+        val source = platform.storage.open(name) ?: throw SealFailed(SealFailed.Reason.WrongResult)
+        return StoredFile(name, source.size, source.sha256(), Events.APK_MIME)
+    }
+
+    private suspend fun remember(secret: SealSecret, imported: Boolean): Seal {
+        val hash = sha256(secret.certificate).toHex()
+        state.value.seals.firstOrNull { it.sha256 == hash && platform.vault.get(it.vaultId) != null }?.let { return it }
+        val seal = Seal(hash.take(16), Base64.encode(secret.certificate), hash, secret.algorithm, platform.now(), imported)
+        platform.vault.put(seal.vaultId, secret.privateKeyPkcs8)
+        update { it.copy(seals = it.seals.filter { s -> s.id != seal.id } + seal, recovery = it.recovery.changed()) }
+        return seal
+    }
+
+    private fun Recovery.changed() = copy(secretsVersion = secretsVersion + 1)
+
+    // Listing
+
+    private suspend fun keep(r: PictureTool.Result): Picture {
+        val hash = sha256(r.bytes).toHex()
+        val name = "picture-$hash.${Files.extension(r.mime)}"
+        platform.storage.write(name, r.bytes)
+        return Picture(StoredFile(name, r.bytes.size.toLong(), hash, r.mime), null, r.width, r.height)
+    }
+
+    suspend fun screenshot(file: PickedFile): Picture? = pictures.screenshot(file.readAll())?.let { keep(it) }
+    suspend fun icon(file: PickedFile): Picture? = pictures.square(file.readAll())?.let { keep(it) }
+
+    suspend fun editListing(id: String, listing: Listing) = update { s -> s.app(id)?.let { s.withApp(it.copy(listing = listing, name = listing.name.ifBlank { it.name }, edited = it.edited || it.listing != listing)) } ?: s }
+    suspend fun editNotes(id: String, notes: String) = update { s -> s.app(id)?.let { a -> a.draft?.let { s.withApp(a.copy(draft = it.copy(notes = notes))) } } ?: s }
+    suspend fun setGoogle(id: String, choice: GoogleChoice) = update { s -> s.app(id)?.let { s.withApp(it.copy(google = choice)) } ?: s }
+    suspend fun setSettings(settings: Settings) = update { it.copy(settings = settings) }
+
+    // Profiles
+
+    suspend fun addProfile(connected: Connected, name: String? = null, picture: PickedFile? = null): Profile {
+        state.value.profile(connected.publicKey)?.let { old ->
+            // Reconnecting replaces how the profile signs, never who it is.
+            store(connected)
+            return old.copy(access = connected.access).also { p -> update { it.withProfile(p).copy(recovery = it.recovery.changed()) } }
+        }
+        val public = if (name == null) try {
+            catalog.profile(connected.publicKey)
+        } catch (_: StoreUnreachable) {
+            null
+        } else null
+        val image = picture?.let { pictures.square(it.readAll()) }?.let { keep(it) }?.file
+        store(connected)
+        val profile = Profile(
+            connected.publicKey, name?.trim() ?: public?.name.orEmpty(), public?.picture, image?.name, access = connected.access,
+            lightning = public?.lightning.orEmpty(), announced = name == null, createdAt = platform.now(),
+        )
+        update { it.withProfile(profile).copy(recovery = it.recovery.changed()) }
+        return profile
+    }
+
+    /**
+     * Changes what people see next to an app. A profile that is already public is changed on top of
+     * its newest version, so nothing another app wrote there gets lost. False when nobody took it.
+     */
+    suspend fun editProfile(id: String, name: String, lightning: String, picture: PickedFile? = null): Boolean {
+        val before = state.value.profile(id) ?: return false
+        val image = picture?.let { pictures.square(it.readAll()) }?.let { keep(it) }?.file
+        val wanted = before.copy(name = name.trim().ifEmpty { before.name }, lightning = lightning.trim(), pictureFile = image?.name ?: before.pictureFile, picture = if (image != null) null else before.picture)
+        // Before the first release nothing is public yet. The profile goes out together with it.
+        if (before.announced) {
+            val public = catalog.profile(id)
+            val url = if (image != null) publisher.publicPicture(wanted) else null
+            val record = signers.forProfile(wanted).sign(Events.profile(wanted.name, url, wanted.lightning, platform.now(), public?.event))
+            if (!publisher.announce(record, public?.relays.orEmpty())) return false
+            update { s -> s.profile(id)?.let { s.withProfile(it.copy(name = wanted.name, lightning = wanted.lightning, pictureFile = wanted.pictureFile, picture = url ?: it.picture)) } ?: s }
+        } else {
+            update { s -> s.profile(id)?.let { s.withProfile(it.copy(name = wanted.name, lightning = wanted.lightning, pictureFile = wanted.pictureFile, picture = wanted.picture)) } ?: s }
+        }
+        return true
+    }
+
+    /** Takes over name, picture and address when they were changed in another app. */
+    suspend fun refreshProfile(id: String) {
+        if (state.value.profile(id)?.announced != true) return
+        val public = try {
+            catalog.profile(id)
+        } catch (_: StoreUnreachable) {
+            null
+        } ?: return
+        update { s -> s.profile(id)?.let { s.withProfile(it.copy(name = public.name ?: it.name, picture = public.picture ?: it.picture, lightning = public.lightning)) } ?: s }
+    }
+
+    suspend fun checkThanks(pasted: String): ThanksAddress = Thanks.check(platform.http, pasted)
+
+    private suspend fun store(c: Connected) {
+        c.secret?.let { platform.vault.put(if (c.access is Access.Remote) linkVaultId(c.publicKey) else profileVaultId(c.publicKey), it) }
+    }
+
+    /** Brings the apps a profile already has on the store into the overview. */
+    suspend fun adoptApps(profileId: String): Int {
+        var count = 0
+        for (id in catalog.publishedBy(profileId)) {
+            if (state.value.app(id) != null) continue
+            val listed = catalog.find(id) ?: continue
+            update { s ->
+                s.withApp(
+                    SlotApp(
+                        id, listed.listing.name.ifBlank { id }, profileId, s.seals.firstOrNull { it.sha256 == listed.certificate }?.id, listed.certificate,
+                        listed.listing, listed.releases, proofUntil = listed.ownerProof(platform.now())?.until, createdAt = platform.now(),
+                    ),
+                )
+            }
+            count++
+        }
+        return count
+    }
+
+    /** Fixes who an app is from. Possible only before its first release. */
+    suspend fun assign(appId: String, profileId: String) = update { s ->
+        val app = s.app(appId)
+        if (app == null || app.isPublished && app.profileId != null || s.profile(profileId) == null) s else s.withApp(app.copy(profileId = profileId))
+    }
+
+    suspend fun removeProfile(id: String): Boolean {
+        if (state.value.apps.any { it.profileId == id }) return false
+        signers.forget(id)
+        update { s -> s.copy(profiles = s.profiles.filter { it.id != id }, recovery = s.recovery.changed()) }
+        platform.vault.remove(profileVaultId(id))
+        platform.vault.remove(linkVaultId(id))
+        return true
+    }
+
+    /** A profile's secret key for use in another app, protected by [password]. */
+    suspend fun exportProfile(id: String, password: String): String? =
+        platform.vault.get(profileVaultId(id))?.let { Nip49().encrypt(it.toHex(), password) }
+
+    suspend fun exportSeal(appId: String, password: String): ByteArray? {
+        val seal = state.value.app(appId)?.sealId?.let { state.value.seal(it) } ?: return null
+        val key = platform.vault.get(seal.vaultId) ?: return null
+        return platform.sealer?.export(SealSecret(key, Base64.decode(seal.certificate), seal.algorithm), password)
+    }
+
+    // Publishing
+
+    suspend fun publish(appId: String) = start(appId, JobKind.Release)
+    suspend fun publishListing(appId: String) = start(appId, JobKind.Listing)
+    suspend fun takeDown(appId: String) = start(appId, JobKind.Removal)
+
+    private suspend fun start(appId: String, kind: JobKind) {
+        update { s ->
+            val app = s.app(appId)
+            if (app == null || app.job?.finished == false) s
+            else s.withApp(app.copy(job = Job("$appId-${platform.now()}", kind, startedAt = platform.now())))
+        }
+        work(appId)
+    }
+
+    /** Runs or resumes the app's job in the background. Calling it twice does no harm. */
+    fun work(appId: String) {
+        scope.launch { workNow(appId) }
+    }
+
+    private suspend fun workNow(appId: String) {
+        lock.withLock { if (!running.add(appId)) return }
+        try {
+            publisher.run(appId)
+        } finally {
+            lock.withLock { running.remove(appId) }
+        }
+    }
+
+    /** Stops a publication that hasn't reached the store, so its content can be changed. */
+    suspend fun cancelJob(appId: String) = update { s ->
+        val app = s.app(appId)
+        val job = app?.job
+        if (app == null || job == null || job.events.any { it.sent }) s else s.withApp(app.copy(job = null))
+    }
+
+    suspend fun dismissJob(appId: String) = update { s -> s.app(appId)?.let { a -> if (a.job?.finished == true) s.withApp(a.copy(job = null)) else s } ?: s }
+
+    /** Discards an unpublished file. The app itself goes too when it was never released. */
+    suspend fun discardDraft(appId: String) {
+        val app = state.value.app(appId) ?: return
+        if (app.job?.finished == false && app.job.events.any { it.sent }) return
+        app.draft?.file?.name?.let { platform.storage.delete(it) }
+        update { s -> if (app.isPublished || app.removed) s.withApp(app.copy(draft = null, job = null)) else s.copy(apps = s.apps.filter { it.id != appId }) }
+    }
+
+    /** One round of unattended work: resumes everything whose time has come. Waits for it when [wait] is set. */
+    suspend fun tend(wait: Boolean = false) {
+        val now = platform.now()
+        val due = state.value.apps.filter { a ->
+            val job = a.job
+            job != null && !job.finished && (job.trouble == null || job.trouble.automatic && now >= job.nextTryAt)
+        }
+        for (a in due) if (wait) workNow(a.id) else work(a.id)
+        for (a in state.value.apps) {
+            val silent = state.value.profile(a.profileId)?.access is Access.OnDevice
+            if (!silent || !renewalDue(a) || now - (renewed[a.id] ?: 0) < 3600) continue
+            renewed[a.id] = now
+            quietly { publisher.renewProof(a.id) }
+        }
+        for (a in state.value.apps) if (now - (refreshed[a.id] ?: 0) >= LOOK_EVERY) quietly { refresh(a.id) }
+    }
+
+    /** True in the last month before the proof of ownership runs out. */
+    fun renewalDue(app: SlotApp) = app.isPublished && app.sealId != null && (app.proofUntil ?: Long.MAX_VALUE) < platform.now() + Publisher.RENEW_BEFORE
+
+    /** Renews with the person's approval, for profiles whose key isn't on this device. True when it worked. */
+    suspend fun renew(appId: String): Boolean = quietly { publisher.renewProof(appId) }
+
+    private suspend fun quietly(block: suspend () -> Unit): Boolean = try {
+        block()
+        true
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Throwable) {
+        false
+    }
+
+    /** Runs for as long as slot is open. Away from the interface, so that nothing it does is felt. */
+    suspend fun keepTending(everyMs: Long = 5_000): Unit = withContext(Dispatchers.Default) {
+        while (true) {
+            quietly { tend() }
+            delay(everyMs)
+        }
+    }
+
+    /**
+     * Compares an app with the store: releases made elsewhere appear, texts changed elsewhere are
+     * taken over, and an app the store no longer lists is marked. Local changes are never replaced.
+     * True when the store answered.
+     */
+    suspend fun refresh(appId: String, atLeastEvery: Long = 60): Boolean {
+        val now = platform.now()
+        val app = state.value.app(appId) ?: return true
+        if (now - (refreshed[appId] ?: 0) < atLeastEvery || app.job?.finished == false || !(app.isPublished || app.removed)) return true
+        refreshed[appId] = now
+        var listed = try {
+            catalog.find(appId)
+        } catch (_: StoreUnreachable) {
+            refreshed.remove(appId)
+            return false
+        }
+        if (listed == null && app.isPublished && !app.missing) {
+            // One empty answer can be the store catching its breath. Two in a row can't.
+            delay(20_000)
+            listed = try {
+                catalog.find(appId)
+            } catch (_: StoreUnreachable) {
+                return false
+            }
+        }
+        val seen = listed
+        update { s ->
+            val a = s.app(appId)
+            when {
+                a == null || a.job?.finished == false -> s
+                seen == null -> if (a.isPublished) s.withApp(a.copy(missing = true)) else s
+                a.profileId !in seen.publishers -> s
+                else -> s.withApp(
+                    a.copy(
+                        releases = Publisher.merge(a.releases, seen.releases), missing = false, removed = false,
+                        certificate = a.certificate ?: seen.certificate,
+                        proofUntil = seen.ownerProof(now)?.takeIf { p -> a.profileId?.let(p::names) == true }?.until ?: a.proofUntil,
+                        listing = if (a.edited || a.draft != null || seen.publisher != a.profileId) a.listing else seen.listing.keeping(a.listing),
+                    ),
+                )
+            }
+        }
+        return true
+    }
+
+    /** The store's texts with this device's copies of the same pictures, so they show at once. */
+    private fun Listing.keeping(local: Listing): Listing {
+        val known = (listOfNotNull(local.icon) + local.pictures).filter { it.url != null }.associateBy { it.url }
+        return copy(icon = icon?.let { known[it.url] ?: it }, pictures = pictures.map { known[it.url] ?: it })
+    }
+
+    // What people say
+
+    /** Comments, thanks and reports about an app, or null when none of the places answered. */
+    suspend fun feedback(appId: String): Feedback? {
+        val app = state.value.app(appId) ?: return null
+        val profile = state.value.profile(app.profileId)
+        return try {
+            val publishers = listOfNotNull(profile?.id) + catalog.find(appId)?.publishers.orEmpty()
+            val wallet = profile?.lightning?.takeIf { it.isNotEmpty() }?.let { checkThanks(it) as? ThanksAddress.Works }
+            catalog.feedback(appId, publishers, profile?.id, wallet)
+        } catch (_: StoreUnreachable) {
+            null
+        }
+    }
+
+    /** Answers a comment in public, as the app's own profile. False when nobody took it. */
+    suspend fun reply(appId: String, comment: Comment, text: String): Boolean {
+        val profile = state.value.app(appId)?.profileId?.let { state.value.profile(it) } ?: return false
+        if (text.isBlank()) return false
+        val answer = signers.forProfile(profile).sign(Events.reply(appId, comment.event, text, config.relay, platform.now()))
+        return relays.announce(listOf(config.relay) + config.commentRelays, answer)
+    }
+
+    // Admission
+
+    suspend fun markAsked(profileId: String) = update { s -> s.profile(profileId)?.let { s.withProfile(it.copy(admission = it.admission.copy(door = Door.Closed, askedAt = platform.now()))) } ?: s }
+
+    /** The request a person at the store reads. English, because the team works in English. */
+    fun accessRequest(app: SlotApp, profile: Profile): Pair<String, String> {
+        val title = "Request: allow ${profile.name} to publish ${app.listing.name}"
+        val body = buildString {
+            appendLine("Hi Zapstore team,")
+            appendLine()
+            appendLine("I'd like to publish my app and need to be allowed as a publisher.")
+            appendLine()
+            appendLine("- App: ${app.listing.name}")
+            if (app.listing.summary.isNotBlank()) appendLine("- What it does: ${app.listing.summary}")
+            appendLine("- App ID: `${app.id}`")
+            appendLine("- Publisher: ${profile.name}")
+            appendLine("- Public key: `${profile.id.hexToBytes().toNpub()}`")
+            app.draft?.certificate?.let { appendLine("- Signing certificate (SHA-256): `$it`") }
+            if (app.listing.sourceCode.isNotBlank()) appendLine("- Source code: ${app.listing.sourceCode}")
+            if (app.listing.website.isNotBlank()) appendLine("- Website: ${app.listing.website}")
+            appendLine()
+            append("Prepared with slot. Thank you!")
+        }
+        return title to body
+    }
+
+    fun requestLink(request: Pair<String, String>) = "${config.requestPage}?title=${request.first.encodeURLParameter()}&body=${request.second.encodeURLParameter()}"
+
+    // Recovery
+
+    suspend fun recoveryFile(password: String): ByteArray {
+        val s = state.value
+        val ids = s.seals.map { it.vaultId } + s.profiles.flatMap { listOf(profileVaultId(it.id), linkVaultId(it.id)) }
+        val secrets = ids.mapNotNull { id -> platform.vault.get(id)?.let { id to Base64.encode(it) } }.toMap()
+        val names = s.apps.flatMap { a -> (listOfNotNull(a.listing.icon) + a.listing.pictures).mapNotNull { it.file?.name } } + s.profiles.mapNotNull { it.pictureFile }
+        val images = names.distinct().mapNotNull { n -> platform.storage.open(n)?.let { n to Base64.encode(it.readAll()) } }.toMap()
+        // Running jobs and app files stay behind: they belong to this device and can be made again.
+        val portable = s.copy(apps = s.apps.map { it.copy(job = null, draft = null) }, settings = Settings())
+        return RecoveryFile.write(RecoveryContent(platform.now(), portable, secrets, images), password)
+    }
+
+    /**
+     * Notes that the file was written. The password stays in this device's vault, next to the very keys
+     * it protects, so that saving again after a change takes one click. It is never part of the file.
+     */
+    suspend fun recoverySaved(password: String? = null) {
+        password?.let { platform.vault.put(RECOVERY_PASSWORD, it.encodeToByteArray()) }
+        update { it.copy(recovery = it.recovery.copy(savedAt = platform.now(), savedVersion = it.recovery.secretsVersion)) }
+    }
+
+    suspend fun recoveryPassword(): String? = platform.vault.get(RECOVERY_PASSWORD)?.decodeToString()
+
+    /** Adds everything from a recovery file. Nothing already on this device is overwritten or lost. */
+    suspend fun restore(content: RecoveryContent, password: String? = null) {
+        if (password != null && state.value.recovery.secretsVersion == 0) platform.vault.put(RECOVERY_PASSWORD, password.encodeToByteArray())
+        for ((id, secret) in content.secrets) if (platform.vault.get(id) == null) platform.vault.put(id, Base64.decode(secret))
+        for ((name, bytes) in content.files) if (platform.storage.open(name) == null && SAFE_NAME.matches(name)) platform.storage.write(name, Base64.decode(bytes))
+        update { s ->
+            var next = s
+            for (p in content.state.profiles) if (next.profile(p.id) == null) next = next.withProfile(p)
+            for (x in content.state.seals) if (next.seal(x.id) == null) next = next.copy(seals = next.seals + x)
+            for (a in content.state.apps) {
+                val here = next.app(a.id)
+                next = when {
+                    here == null -> next.withApp(a)
+                    here.sealId == null || here.profileId == null -> next.withApp(here.copy(sealId = here.sealId ?: a.sealId, profileId = here.profileId ?: a.profileId, certificate = here.certificate ?: a.certificate))
+                    else -> next
+                }
+            }
+            next.copy(recovery = if (s.recovery.secretsVersion == 0) content.state.recovery.copy(savedVersion = content.state.recovery.secretsVersion, savedAt = content.createdAt) else s.recovery.changed())
+        }
+    }
+
+    private companion object {
+        const val STATE = "slot.json"
+        const val BACKUP = "slot-backup.json"
+        const val LOOK_EVERY = 30L * 60
+        const val RECOVERY_PASSWORD = "recovery/password"
+        val SAFE_NAME = Regex("picture-[0-9a-f]{64}\\.[a-z]{3,4}")
+    }
+}
