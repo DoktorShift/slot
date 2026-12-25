@@ -17,7 +17,9 @@ import androidx.compose.ui.unit.dp
 import dev.slot.core.model.Access
 import dev.slot.core.model.GoogleChoice
 import dev.slot.core.model.SlotApp
+import dev.slot.core.model.Safety
 import dev.slot.core.model.SlotState
+import dev.slot.core.model.Spot
 import dev.slot.ui.res.*
 
 @Composable
@@ -110,29 +112,33 @@ fun AppScreen(app: SlotApp, state: SlotState) {
     }
     if (code) Dialog(app.name, { code = false }) { CodeCard(app, link) }
     if (google) Dialog(s(Res.string.google_title), { google = false }) { Google(app) }
-    if (owning) Ownership(app) { owning = false }
+    if (owning) Ownership(app, state) { owning = false }
     if (removing) Dialog(s(Res.string.take_down_title, app.name), { removing = false }, s(Res.string.take_down), { removing = false; ui.run { ui.slot.takeDown(app.id); ui.nav.go(Route.Progress(app.id)) } }, danger = true) { Lead(s(Res.string.take_down_body)) }
 }
 
 @Composable
-private fun Ownership(app: SlotApp, onClose: () -> Unit) {
+private fun Ownership(app: SlotApp, state: SlotState, onClose: () -> Unit) {
     val ui = LocalUi.current
+    var leaving by remember { mutableStateOf(false) }
     var exporting by remember { mutableStateOf(false) }
     val held = app.sealId != null
-    if (exporting) PasswordDialog(s(Res.string.export_key), s(Res.string.export_key_body), onClose) { password ->
+    if (leaving) KeyLeaves(s(Res.string.export_key), s(Res.string.key_leaves_seal), onClose) { leaving = false; exporting = true }
+    else if (exporting) PasswordDialog(s(Res.string.export_key), s(Res.string.export_key_body), onClose) { password ->
         ui.run {
             val bytes = ui.slot.exportSeal(app.id, password) ?: return@run
-            if (ui.host.save("${app.id}.p12", bytes)) ui.say(Res.string.saved)
+            ui.host.keep("${app.id}.p12", bytes)?.let { ui.say(if (it.spot == Spot.Project) Res.string.project_refused else Res.string.saved) }
         }
     } else Dialog(s(Res.string.ownership_title), onClose) {
         Column {
             Fact(Icons.Seal, s(if (held) Res.string.ownership_body else Res.string.ownership_missing), if (held) Tone.Good else Tone.Warn)
+            if (held) state.recovery.let { r -> if (r.safety != Safety.Safe) Fact(Icons.Alert, safetyText(r).first, Tone.Warn) }
             app.proofUntil?.let { Fact(Icons.Check, s(Res.string.ownership_until, formatDate(it, ui.host.locale())), Tone.Good) }
         }
         Group {
+            if (held) Entry(s(Res.string.safety), null, Icons.Save, onClick = { onClose(); ui.nav.go(Route.Safety) })
             Cell { Detail(s(Res.string.app_id), app.id) }
             app.certificate?.let { Cell { Detail(s(Res.string.fingerprint), fingerprint(it)) } }
-            if (held && ui.slot.platform.sealer != null) Entry(s(Res.string.export_key), null, Icons.Key, onClick = { exporting = true })
+            if (held && ui.slot.platform.sealer != null) Entry(s(Res.string.export_key), null, Icons.Key, onClick = { leaving = true })
         }
     }
 }
@@ -169,7 +175,7 @@ private fun History(app: SlotApp) {
                     else -> s(Res.string.version_past_line, version, formatDate(r.publishedAt, host.locale()))
                 }, style = MaterialTheme.typography.titleMedium,
             )
-            if (notes.isNotBlank()) Markdown(notes, onLink = { ui.host.open(it) }) else Text(s(Res.string.app_no_notes), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (notes.isNotBlank()) Markdown(notes, onLink = { to, _ -> ui.host.open(to.url) }) else Text(s(Res.string.app_no_notes), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }

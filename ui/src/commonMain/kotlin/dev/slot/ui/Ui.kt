@@ -13,7 +13,9 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.unit.dp
 import dev.slot.core.model.Access
 import dev.slot.core.model.Profile
+import dev.slot.core.model.Recovery
 import dev.slot.core.model.SlotApp
+import dev.slot.core.net.Destination
 import dev.slot.core.net.Feedback
 import dev.slot.core.net.SignerProblem
 import dev.slot.core.net.StoreUnreachable
@@ -38,6 +40,23 @@ class Ui(val slot: Slot, val host: Host, val scope: CoroutineScope, val snacks: 
 
     /** Pictures that are open over everything else. */
     var viewing by mutableStateOf<Viewing?>(null)
+
+    /** A link somebody else wrote, waiting for a second look. */
+    var asking by mutableStateOf<Destination?>(null)
+
+    /** The state of the keys for which slot couldn't bring the recovery file up to date by itself. */
+    var unrenewed by mutableStateOf<Int?>(null)
+
+    /** True while slot brings the recovery file up to date, so that nobody is asked for what happens anyway. */
+    fun renewing(r: Recovery) = !r.current && r.place != null && unrenewed != r.secretsVersion
+
+    /**
+     * Follows a link that somebody else wrote. The store's own pages open at once, and so does an address that is written out when a
+     * pointer has shown its card. Everything else is asked about, because a finger can't look first and words can promise anything.
+     */
+    fun follow(to: Destination, touch: Boolean) {
+        if (to.store || !touch && to.written && to.doubts.isEmpty()) host.open(to.url) else asking = to
+    }
 
     /** What people said when slot last looked, so that a page never starts empty again. */
     val talks = mutableStateMapOf<String, Feedback>()

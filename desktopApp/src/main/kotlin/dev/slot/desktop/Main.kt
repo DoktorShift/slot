@@ -86,7 +86,7 @@ fun main(args: Array<String>) {
                     Item(stringResource(Res.string.add_app), shortcut = KeyShortcut(Key.O, meta = true)) { ui?.addFile() }
                     Item(stringResource(Res.string.open_recovery)) { ui?.openRecovery() }
                     Separator()
-                    Item(stringResource(Res.string.recovery_save)) { ui?.nav?.go(Route.SaveRecovery) }
+                    Item(stringResource(Res.string.recovery_save)) { ui?.nav?.go(Route.SaveRecovery()) }
                     Item(stringResource(Res.string.settings), shortcut = KeyShortcut(Key.Comma, meta = true)) { ui?.nav?.root(Route.Settings) }
                 }
             }

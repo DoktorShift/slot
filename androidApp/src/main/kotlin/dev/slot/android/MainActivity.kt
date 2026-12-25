@@ -27,16 +27,19 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.lifecycleScope
 import dev.slot.core.android.SharedFile
+import dev.slot.core.model.Spot
 import dev.slot.core.model.Stop
 import dev.slot.core.model.Theme
 import dev.slot.core.model.Trouble
 import dev.slot.core.platform.PickedFile
 import dev.slot.ui.BuhoGo
 import dev.slot.ui.Host
+import dev.slot.ui.Kept
 import dev.slot.ui.Pick
 import dev.slot.ui.SlotWindow
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.receiveAsFlow
@@ -121,6 +124,8 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+private val CLOUDS = listOf("google.android.apps.docs", "dropbox", "skydrive", "nextcloud", "owncloud", "pcloud", "proton", "mega", "box.android")
+
 private class AndroidHost(private val window: MainActivity) : Host {
     override val version: String = window.packageManager.getPackageInfo(window.packageName, 0).versionName ?: "dev"
     override val hasShareSheet = true
@@ -137,14 +142,46 @@ private class AndroidHost(private val window: MainActivity) : Host {
         return uris.map { SharedFile.open(window.applicationContext, it) }
     }
 
-    override suspend fun save(name: String, bytes: ByteArray): Boolean {
-        val uri = window.ask(ActivityResultContracts.CreateDocument("application/octet-stream"), name) ?: return false
-        return withContext(Dispatchers.IO) {
-            val resolver = window.contentResolver
-            resolver.openOutputStream(uri, "wt")!!.use { it.write(bytes) }
-            // A cloud folder may accept a file and store nothing. Only a file that reads back the same counts as saved.
-            check(resolver.openInputStream(uri)!!.use { it.readBytes() }.contentEquals(bytes)) { "the saved file differs" }
+    override suspend fun save(name: String, bytes: ByteArray): Boolean = target(name)?.let { write(it, bytes); true } ?: false
+
+    private suspend fun target(name: String): Uri? = window.ask(ActivityResultContracts.CreateDocument("application/octet-stream"), name)
+
+    private suspend fun write(uri: Uri, bytes: ByteArray) = withContext(Dispatchers.IO) {
+        val resolver = window.contentResolver
+        resolver.openOutputStream(uri, "wt")!!.use { it.write(bytes) }
+        // A cloud folder may accept a file and store nothing. Only a file that reads back the same counts as saved.
+        check(resolver.openInputStream(uri)!!.use { it.readBytes() }.contentEquals(bytes)) { "the saved file differs" }
+    }
+
+    override suspend fun keep(name: String, bytes: ByteArray): Kept? {
+        val uri = target(name) ?: return null
+        write(uri, bytes)
+        // Not every folder lets slot come back later. Where it does, slot keeps the file current by itself.
+        val mine = runCatching { window.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION) }.isSuccess
+        return Kept(spotOf(uri), uri.toString().takeIf { mine })
+    }
+
+    private fun spotOf(uri: Uri): Spot {
+        val from = uri.authority.orEmpty()
+        return when {
+            from == "com.android.providers.downloads.documents" -> Spot.Loose
+            from == "com.android.externalstorage.documents" -> if (uri.lastPathSegment.orEmpty().startsWith("primary:Download")) Spot.Loose else Spot.Device
+            from.startsWith("com.android.providers.") -> Spot.Device
+            CLOUDS.any { it in from } -> Spot.Cloud
+            else -> Spot.Unknown
+        }
+    }
+
+    override suspend fun kept(place: String): ByteArray? = withContext(Dispatchers.IO) { runCatching { window.contentResolver.openInputStream(Uri.parse(place))?.use { it.readBytes() } }.getOrNull() }
+    override suspend fun renew(place: String, bytes: ByteArray): Boolean {
+        val old = kept(place) ?: return false
+        return try {
+            write(Uri.parse(place), bytes)
             true
+        } catch (e: Exception) {
+            // Android writes into the file itself. When that fails halfway, the older one is worth more than half a new one.
+            withContext(NonCancellable) { runCatching { write(Uri.parse(place), old) } }
+            throw e
         }
     }
 

@@ -90,5 +90,6 @@ A store's addresses and limits are in `core/.../net/Store.kt`. The code that spe
 - No secret in logs, errors, clipboard histories or this repository.
 - Whatever a person began is saved, step by step (`Slot.keep`, `Slot.hold`). Leaving is never a decision to throw something away.
 - slot never signs with a profile by itself, except where the key is on the device and the person started the publication.
+- What strangers can send (comments, names, pictures, links) goes through the limits in [docs/safety.md](docs/safety.md).
 - slot never re-signs an app without saying so, and never publishes again by itself after a refusal.
 - Test only with throwaway keys and the test store.

@@ -46,6 +46,7 @@ Zapstore's terms mention a one-time fee, and the team has announced one for unkn
 | Pictures | In a row at the top of the app's page, large on a tap (`ui/Gallery`) |
 | Comments | Zapstore's order: newest first, answers below in the order they were written, the version a comment is about, people by name with a link to their page (`net/Talk`, `ui/Talk`) |
 | Answers and own comments | Written with the same tags as Zapstore's app, so they appear there in the same place (`Events.reply`, `Events.comment`) |
+| Links in comments | Shown with the place they really lead to before anything opens (`net/Destination`, `ui/Links`), see [safety](safety.md) |
 | Thank-yous | Added up from receipts of the developer's own wallet service. Those with words stand between the comments |
 
 A package from an AI or a build job can bring all of this along in Zapstore's own `zapstore.yaml`. See [package](package.md).

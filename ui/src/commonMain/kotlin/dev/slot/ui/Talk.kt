@@ -194,7 +194,7 @@ private fun Words(said: Said, depth: Int, hidden: Boolean, onAnswer: ((Comment) 
                     }
                     Text(ago(v.at), style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant, maxLines = 1)
                 }
-                Markdown(v.text, color = c.onSurface, maxBlocks = 60, onLink = { ui.host.open(it) })
+                Markdown(v.text, color = c.onSurface, maxBlocks = 60, onLink = ui::follow)
                 val answer = (v as? Comment)?.let { x -> onAnswer?.let { { it(x) } } }
                 if (answer != null || said.answers.isNotEmpty()) Row(Modifier.fillMaxWidth().offset(x = (-8).dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
                     if (answer != null) Small(s(Res.string.talk_answer), Icons.Reply, onClick = answer) else Spacer(Modifier)
@@ -216,7 +216,7 @@ private fun Words(said: Said, depth: Int, hidden: Boolean, onAnswer: ((Comment) 
 
 @Composable
 private fun Face(v: Voice, name: String, size: Dp, onClick: () -> Unit) {
-    val image = rememberPicture(null, v.picture)
+    val image = rememberPicture(null, v.picture, size)
     Box(Modifier.clip(CircleShape).clickable(onClickLabel = s(Res.string.talk_person), role = Role.Button, onClick = onClick).semantics { contentDescription = name }) {
         if (image != null) Image(image, null, Modifier.size(size).clip(CircleShape), contentScale = ContentScale.Crop) else Avatar(Profile(v.by, v.author), size)
     }

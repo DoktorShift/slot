@@ -52,6 +52,7 @@ import dev.slot.core.model.Picture
 import dev.slot.core.model.Profile
 import dev.slot.core.model.SetupNote
 import dev.slot.core.model.SlotApp
+import dev.slot.core.model.Safety
 import dev.slot.core.model.SlotState
 import dev.slot.core.platform.PickedFile
 import dev.slot.core.publish.Naming
@@ -71,11 +72,13 @@ fun SetupScreen(app: SlotApp, state: SlotState) {
         if (app.job != null) ui.nav.swap(Route.Progress(app.id)) else if (draft == null) ui.nav.swap(Route.App(app.id))
     }
     if (draft == null || app.job != null) return
-    // The very first file has no way around it: without it, one lost device ends the app for good.
-    val mustSave = state.recovery.savedAt == null
+    val r = state.recovery
     when {
         profile == null -> WhoStep(app, state)
-        !state.recovery.current && !later && (mustSave || !app.isPublished) -> RecoverySaver(state, onLater = if (mustSave) null else ({ ui.run { ui.slot.editSetup(app.id) { it.copy(later = state.recovery.secretsVersion) } } }), onSaved = {})
+        ui.renewing(r) -> Page { LoadingIndicator(Modifier.size(44.dp)); Lead(s(Res.string.recovery_renewing)) }
+        // There is no way around the file: without it, one lost device ends the app for good. After the first time it takes one click.
+        !r.current && (r.savedAt == null || !app.isPublished) -> RecoverySaver(onSaved = {})
+        r.safety == Safety.OnlyHere && !later && !app.isPublished -> CopySaver(state, onLater = { ui.run { ui.slot.editSetup(app.id) { it.copy(later = r.secretsVersion) } } }, onDone = {})
         app.isPublished || app.releases.isNotEmpty() -> UpdateStep(app, profile)
         else -> DescribeStep(app, profile)
     }

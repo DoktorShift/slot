@@ -76,13 +76,26 @@ The [latest release](../../releases/latest) also has a file that ends in `.apk`.
 
 1. **Add your file.** Its name ends in `.apk`, `.aab` or `.zip`. slot checks whether it runs on today's phones.
 2. **Say who it's from.** You, your business or your project. People see this name next to your app.
-3. **Save your recovery file.** It's your spare key, more below.
+3. **Save your recovery file.** It's your spare key. [Why it matters](#the-two-things-you-must-keep)
 4. **Describe your app.** One sentence and two or three pictures are enough.
 5. **Publish.** You get a link and a code to share.
 
 **The very first time, Zapstore wants to know who you are.** Somebody on its team lets new publishers in, once. slot writes the request, you send it on GitHub with a free account, and slot shows you where things stand. Often that takes a few hours, sometimes a few days. After that, updates and new apps go out right away.
 
-> **Keep your recovery file safe.** It's the only way back to your apps if you lose your computer or phone. Nobody else has a copy, and nobody can reset its password. Put one on a USB stick or in your cloud folder, and write the password down.
+## The two things you must keep
+
+**Your recovery file and its password.** With both, you get everything back on any device. Without them, an app can never be updated again, and nobody can change that: not slot, not Zapstore.
+
+slot walks you through it:
+
+- It gives you a strong password to write down.
+- It tells you when the file is only on this device, and helps you put it in your cloud folder or on a USB stick.
+- It keeps the file up to date by itself when something new comes along.
+- It lets you try the file, like a fire drill, before you ever need it.
+
+> **Never send the file or its password to anyone, and don't give them to an AI.** slot and Zapstore never ask for them. Whoever does wants to take over your app.
+
+If your profile lives in a signer app, back it up there too. It isn't in slot's file.
 
 <details>
 <summary><b>Giving your versions a name</b></summary>
