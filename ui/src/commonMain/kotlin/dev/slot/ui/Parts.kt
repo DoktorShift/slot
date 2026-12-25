@@ -42,11 +42,15 @@ import dev.slot.core.io.readAll
 import dev.slot.core.model.Picture
 import dev.slot.core.model.Profile
 import dev.slot.core.model.SlotApp
+import dev.slot.core.model.StoredFile
 import dev.slot.core.publish.Slot
 import dev.slot.core.qr.QrCode
 import dev.slot.ui.res.*
 import io.ktor.client.request.get
 import io.ktor.client.statement.readRawBytes
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -327,27 +331,60 @@ fun Field(
 
 // Pictures
 
-private val pictureCache = HashMap<String, ImageBitmap>()
+/** Pictures seen lately. What nobody looked at for longest goes first when they take too much room together. */
+private object Seen {
+    private const val ROOM = 96L * 1024 * 1024
+    private val all = LinkedHashMap<String, ImageBitmap>()
+
+    operator fun get(key: String): ImageBitmap? = all.remove(key)?.also { all[key] = it }
+
+    operator fun set(key: String, image: ImageBitmap) {
+        all.remove(key)
+        all[key] = image
+        var taken = all.values.sumOf { 4L * it.width * it.height }
+        while (taken > ROOM && all.size > 1) all.remove(all.keys.first())?.let { taken -= 4L * it.width * it.height }
+    }
+}
+
+/** A picture on its way: not there yet, there, or out of reach. */
+class Look(val image: ImageBitmap?, val failed: Boolean = false)
 
 /** Loads a picture kept on this device, or its public copy. */
 @Composable
-fun rememberPicture(file: String?, url: String?): ImageBitmap? {
+fun rememberPicture(file: String?, url: String?): ImageBitmap? = look(Picture(file?.let { StoredFile(it, 0, "", "") }, url), 0).image
+
+/** A picture no longer than [side] on its long side, or as it is with 0. Counting up [round] tries again. */
+@Composable
+fun look(p: Picture, side: Int, round: Int = 0): Look {
     val slot = LocalSlot.current
-    val key = file ?: url
-    val image by produceState(key?.let { pictureCache[it] }, key) {
-        if (key == null) { value = null; return@produceState }
-        value = pictureCache[key] ?: runCatching {
-            val bytes = file?.let { slot.platform.storage.open(it)?.readAll() } ?: url?.takeIf { it.startsWith("https://") || it.startsWith("http://localhost") }?.let { slot.platform.http.get(it).readRawBytes().takeIf { b -> b.size < 8_000_000 } }
-            bytes?.let(::decodePicture)
-        }.getOrNull()?.also { if (pictureCache.size > 80) pictureCache.clear(); pictureCache[key] = it }
+    val file = p.file?.name
+    val url = p.url
+    val source = file ?: url
+    val key = "$source@$side"
+    val look by produceState(Look(source?.let { Seen[key] }), key, round) {
+        if (source == null) { value = Look(null); return@produceState }
+        value = Look(Seen[key])
+        if (value.image != null) return@produceState
+        val image = try {
+            withContext(Dispatchers.Default) {
+                val bytes = file?.let { slot.platform.storage.open(it)?.readAll() } ?: url?.takeIf { it.startsWith("https://") || it.startsWith("http://localhost") }?.let { slot.platform.http.get(it).readRawBytes().takeIf { b -> b.size < 8_000_000 } }
+                bytes?.let(::decodePicture)?.let { if (side > 0) Pictures.scale(it, side) else it }
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Throwable) {
+            null
+        }
+        if (image != null) Seen[key] = image
+        value = Look(image, failed = image == null)
     }
-    return image
+    return look
 }
 
 @Composable
 fun rememberPicture(p: Picture?) = rememberPicture(p?.file?.name, p?.url)
 
-private val tints = listOf(0xFF2E6F62, 0xFFB5583A, 0xFF5E4B9C, 0xFF2F6690, 0xFF97642A, 0xFF7A3E5C).map { Color(it) }
+internal val tints = listOf(0xFF2E6F62, 0xFFB5583A, 0xFF5E4B9C, 0xFF2F6690, 0xFF97642A, 0xFF7A3E5C).map { Color(it) }
 fun tintFor(id: String): Color = tints[(id.fold(7) { a, c -> a * 31 + c.code } and 0x7fffffff) % tints.size]
 
 @Composable

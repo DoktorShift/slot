@@ -29,6 +29,8 @@ fun AppScreen(app: SlotApp, state: SlotState) {
     var removing by remember { mutableStateOf(false) }
     var google by remember { mutableStateOf(false) }
     var owning by remember { mutableStateOf(false) }
+    // Pulling the page down asks for new comments too.
+    var looks by remember { mutableIntStateOf(0) }
     val more = if (!app.isPublished) emptyList() else listOf(
         Item(s(Res.string.open_store), Icons.Open) { ui.host.open(link) },
         Item(s(Res.string.show_code), Icons.Code) { code = true },
@@ -43,7 +45,7 @@ fun AppScreen(app: SlotApp, state: SlotState) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
     // Where there is room, what is rarely needed stands beside the story of the app and not below it.
     val side = maxWidth >= 880.dp
-    Page(width = if (side) 1000.dp else 720.dp, barTitle = app.name, onRefresh = { ui.slot.refresh(app.id, 0) }, footer = {
+    Page(width = if (side) 1000.dp else 720.dp, barTitle = app.name, onRefresh = { looks++; ui.slot.refresh(app.id, 0) }, footer = {
         if (compact) Actions { main() } else Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             if (app.isPublished) {
                 More(more)
@@ -83,8 +85,11 @@ fun AppScreen(app: SlotApp, state: SlotState) {
             if (app.before != null) Quiet(s(Res.string.changes_undo), { ui.run { ui.slot.undoListing(app.id) } })
         }
         val story: @Composable () -> Unit = {
+            // What people see first in the store comes first here too.
+            if (app.listing.pictures.isNotEmpty()) PictureStrip(app.listing.pictures, app.name)
+            else if (app.isPublished && !app.missing) Group { Entry(s(Res.string.pictures_none), s(Res.string.pictures_none_note), Icons.Image, onClick = ::edit) }
             if (app.releases.isNotEmpty()) History(app)
-            if (app.isPublished) Talk(app, profile)
+            if (app.isPublished) Talk(app, profile, looks)
         }
         val invite = app.isPublished && profile != null && profile.lightning.isEmpty() && !state.settings.thanksLater
         val rest: @Composable () -> Unit = {
@@ -99,7 +104,7 @@ fun AppScreen(app: SlotApp, state: SlotState) {
         }
         if (side) Row(horizontalArrangement = Arrangement.spacedBy(36.dp)) {
             Column(Modifier.weight(1f), Arrangement.spacedBy(28.dp)) { story() }
-            Column(Modifier.width(320.dp).padding(top = 8.dp), Arrangement.spacedBy(20.dp)) { rest() }
+            Column(Modifier.width(320.dp), Arrangement.spacedBy(20.dp)) { rest() }
         } else { story(); rest() }
     }
     }
@@ -145,6 +150,7 @@ private const val MANY = 40
 /** What came before, what is live and what comes next, on one line. Below it stands what the chosen version brought. */
 @Composable
 private fun History(app: SlotApp) {
+    val ui = LocalUi.current
     val host = LocalHost.current
     val past = app.releases.take(MANY).reversed()
     val live = app.live?.takeIf { app.isPublished && !app.missing }
@@ -163,7 +169,7 @@ private fun History(app: SlotApp) {
                     else -> s(Res.string.version_past_line, version, formatDate(r.publishedAt, host.locale()))
                 }, style = MaterialTheme.typography.titleMedium,
             )
-            if (notes.isNotBlank()) Markdown(notes) else Text(s(Res.string.app_no_notes), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (notes.isNotBlank()) Markdown(notes, onLink = { ui.host.open(it) }) else Text(s(Res.string.app_no_notes), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }

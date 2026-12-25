@@ -1,7 +1,9 @@
 package dev.slot.core.publish
 
 import com.vitorpamplona.quartz.nip01Core.relay.sockets.WebsocketBuilder
+import com.vitorpamplona.quartz.nip01Core.signers.EventTemplate
 import com.vitorpamplona.quartz.nip19Bech32.toNpub
+import com.vitorpamplona.quartz.nip22Comments.CommentEvent
 import com.vitorpamplona.quartz.nip49PrivKeyEnc.Nip49
 import dev.slot.core.apk.AppFacts
 import dev.slot.core.apk.AppFile
@@ -796,7 +798,12 @@ class Slot(
                         certificate = a.certificate ?: seen.certificate,
                         proofUntil = seen.ownerProof(now)?.takeIf { p -> a.profileId?.let(p::names) == true }?.until ?: a.proofUntil,
                         before = if (a.before != null && seen.publisher == a.profileId) seen.listing.keeping(a.before) else a.before,
-                        listing = if (a.edited || a.draft != null || seen.publisher != a.profileId) a.listing else seen.listing.keeping(a.listing),
+                        listing = when {
+                            a.edited || seen.publisher != a.profileId -> a.listing
+                            // Texts don't change under the hands of somebody who prepares an update. Pictures that are missing here may still arrive.
+                            a.draft != null -> if (a.listing.pictures.isEmpty()) a.listing.copy(pictures = seen.listing.pictures) else a.listing
+                            else -> seen.listing.keeping(a.listing)
+                        },
                     ),
                 )
             }
@@ -825,12 +832,18 @@ class Slot(
         }
     }
 
-    /** Answers a comment in public, as the app's own profile. False when nobody took it. */
-    suspend fun reply(appId: String, comment: Comment, text: String): Boolean {
-        val profile = state.value.app(appId)?.profileId?.let { state.value.profile(it) } ?: return false
-        if (text.isBlank()) return false
-        val answer = signers.forProfile(profile).sign(Events.reply(appId, comment.event, text, config.relay, platform.now()))
-        return relays.announce(listOf(config.relay) + config.commentRelays, answer)
+    /** Answers a comment in public, as the app's own profile. Null when nobody took it. */
+    suspend fun reply(appId: String, comment: Comment, text: String): Comment? = speak(appId, text) { _, _ -> Events.reply(appId, comment.event, text, config.relay, platform.now()) }
+
+    /** Writes a comment on the app's page, as the app's own profile and about the version that is live. Null when nobody took it. */
+    suspend fun comment(appId: String, text: String): Comment? = speak(appId, text) { app, me -> Events.comment(appId, me.id, app.live?.versionName, text, platform.now()) }
+
+    private suspend fun speak(appId: String, text: String, words: (SlotApp, Profile) -> EventTemplate<CommentEvent>): Comment? {
+        val app = state.value.app(appId) ?: return null
+        val me = state.value.profile(app.profileId) ?: return null
+        if (text.isBlank()) return null
+        val signed = signers.forProfile(me).sign(words(app, me))
+        return if (relays.announce(listOf(config.relay) + config.commentRelays, signed)) Comment(signed, me.name, me.picture, fromMe = true) else null
     }
 
     // Admission

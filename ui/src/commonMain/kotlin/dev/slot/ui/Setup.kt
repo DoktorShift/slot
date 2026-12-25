@@ -312,7 +312,7 @@ private fun Fields(l: Listing, set: (Listing) -> Unit, appId: String, rows: @Com
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(s(Res.string.field_pictures), style = MaterialTheme.typography.titleSmall)
         Row(Modifier.bleed().horizontalScroll(rememberScrollState()).padding(horizontal = if (LocalCompact.current) PageEdge else 0.dp), Arrangement.spacedBy(10.dp)) {
-            l.pictures.forEachIndexed { i, p -> Shot(p, i, l.pictures.size, { set(l.copy(pictures = l.pictures - p)) }) { by -> set(l.copy(pictures = l.pictures.toMutableList().also { it.add(i + by, it.removeAt(i)) })) } }
+            l.pictures.forEachIndexed { i, p -> Shot(p, i, l.pictures.size, { ui.viewing = Viewing(l.pictures, l.name, i) }, { set(l.copy(pictures = l.pictures - p)) }) { by -> set(l.copy(pictures = l.pictures.toMutableList().also { it.add(i + by, it.removeAt(i)) })) } }
             if (l.pictures.size < 8) {
                 val label = s(Res.string.add_picture)
                 Surface(
@@ -361,23 +361,22 @@ private enum class Part { Description, Links }
 private fun String.short() = if (length <= 72) this else take(70).trimEnd() + "…"
 
 @Composable
-private fun Shot(p: Picture, index: Int, count: Int, onRemove: () -> Unit, onMove: (Int) -> Unit) {
+private fun Shot(p: Picture, index: Int, count: Int, onLook: () -> Unit, onRemove: () -> Unit, onMove: (Int) -> Unit) {
     val image = rememberPicture(p)
     var menu by remember { mutableStateOf(false) }
     val label = "${s(Res.string.field_pictures)} ${index + 1}"
     Box {
-        Surface({ menu = true }, Modifier.height(170.dp).aspectRatio(ratio(p)).semantics { contentDescription = label }, shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainer) {
+        Surface({ menu = true }, Modifier.height(170.dp).aspectRatio(p.ratio(image)).semantics { contentDescription = label }, shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainer) {
             image?.let { Image(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
         }
         DropdownMenu(menu, { menu = false }) {
+            DropdownMenuItem({ Text(s(Res.string.picture_look)) }, { menu = false; onLook() })
             if (index > 0) DropdownMenuItem({ Text(s(Res.string.move_left)) }, { menu = false; onMove(-1) })
             if (index < count - 1) DropdownMenuItem({ Text(s(Res.string.move_right)) }, { menu = false; onMove(1) })
             DropdownMenuItem({ Text(s(Res.string.remove)) }, { menu = false; onRemove() })
         }
     }
 }
-
-private fun ratio(p: Picture) = if (p.width > 0 && p.height > 0) (p.width.toFloat() / p.height).coerceIn(0.42f, 2.2f) else 0.5f
 
 /** How the page will look to people in the store. */
 @Composable
@@ -394,8 +393,11 @@ fun StorePreview(l: Listing, profile: Profile, appId: String) = Surface(Modifier
             }
         }
         if (l.pictures.isNotEmpty()) Row(Modifier.horizontalScroll(rememberScrollState()), Arrangement.spacedBy(10.dp)) {
-            for (p in l.pictures) Box(Modifier.height(230.dp).aspectRatio(ratio(p)).clip(MaterialTheme.shapes.medium).border(0.5.dp, LocalExtra.current.hairline, MaterialTheme.shapes.medium)) {
-                rememberPicture(p)?.let { Image(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
+            for (p in l.pictures) {
+                val image = rememberPicture(p)
+                Box(Modifier.height(230.dp).aspectRatio(p.ratio(image)).clip(MaterialTheme.shapes.medium).border(0.5.dp, LocalExtra.current.hairline, MaterialTheme.shapes.medium)) {
+                    image?.let { Image(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
+                }
             }
         }
         if (l.summary.isNotBlank()) Text(l.summary, style = MaterialTheme.typography.titleSmall)

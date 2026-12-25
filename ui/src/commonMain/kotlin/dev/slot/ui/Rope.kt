@@ -2,7 +2,6 @@ package dev.slot.ui
 
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
@@ -95,11 +94,11 @@ internal fun Modifier.bleed(): Modifier {
 }
 
 /** Softens the side where the line goes on, so that it doesn't look cut off. A phone's screen edge does that by itself. */
-private fun Modifier.fadeAt(scroll: ScrollState, on: Boolean) = if (!on) this else graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
+internal fun Modifier.fadeAt(before: () -> Boolean, after: () -> Boolean, on: Boolean) = if (!on) this else graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
     drawContent()
     val w = 48.dp.toPx()
-    if (scroll.value > 0) drawRect(Brush.horizontalGradient(listOf(Color.Transparent, Color.Black), 0f, w), size = Size(w, size.height), blendMode = BlendMode.DstIn)
-    if (scroll.canScrollForward) drawRect(Brush.horizontalGradient(listOf(Color.Black, Color.Transparent), size.width - w, size.width), Offset(size.width - w, 0f), Size(w, size.height), blendMode = BlendMode.DstIn)
+    if (before()) drawRect(Brush.horizontalGradient(listOf(Color.Transparent, Color.Black), 0f, w), size = Size(w, size.height), blendMode = BlendMode.DstIn)
+    if (after()) drawRect(Brush.horizontalGradient(listOf(Color.Black, Color.Transparent), size.width - w, size.width), Offset(size.width - w, 0f), Size(w, size.height), blendMode = BlendMode.DstIn)
 }
 
 /**
@@ -117,7 +116,7 @@ fun VersionLine(tags: List<Tag>, color: Color, modifier: Modifier = Modifier, ch
     val wide = if (compact) 104.dp else 112.dp
     BoxWithConstraints(modifier.bleed().fillMaxWidth()) {
         val inner = maxOf(maxWidth, (wide + 14.dp) * tags.size + 48.dp)
-        Box(Modifier.fadeAt(scroll, !compact).horizontalScroll(scroll)) {
+        Box(Modifier.fadeAt({ scroll.canScrollBackward }, { scroll.canScrollForward }, !compact).horizontalScroll(scroll)) {
             Box(Modifier.width(inner).height(if (onChoose != null) 116.dp else 100.dp)) {
                 Canvas(Modifier.matchParentSize()) {
                     val top = 9.dp.toPx()

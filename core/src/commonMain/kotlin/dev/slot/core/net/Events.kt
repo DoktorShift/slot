@@ -138,6 +138,18 @@ object Events {
             add(arrayOf("i", packageId))
         }
 
+    /** The developer's own comment on their app, tag for tag as Zapstore writes one. [version]: the one it is about. */
+    fun comment(packageId: String, publisher: String, version: String?, text: String, now: Long): EventTemplate<CommentEvent> = eventTemplate(CommentEvent.KIND, text.trim().limited(), now) {
+        val address = address(publisher, packageId)
+        for ((app, kind, person) in listOf(Triple("A", "K", "P"), Triple("a", "k", "p"))) {
+            add(arrayOf(app, address))
+            add(arrayOf(kind, Kinds.APP.toString()))
+            add(arrayOf(person, publisher))
+        }
+        add(arrayOf("i", packageId))
+        version?.trim()?.takeIf { it.isNotEmpty() }?.let { add(arrayOf("v", it)) }
+    }
+
     /** The file name people see when they download it. It never contains the name of the file on this device. */
     fun publicFileName(packageId: String, version: String) =
         "$packageId-$version.apk".map { if (it.isLetterOrDigit() || it in "._-") it else '_' }.joinToString("")

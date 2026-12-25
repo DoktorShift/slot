@@ -43,6 +43,8 @@ object Icons {
     val Image by line("image", "M6 4h12a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z", circle(9, 9, 1.6), "M20 15l-4.200-4.200L6.500 20")
     val Code by line("code", "M4 4h6v6H4z", "M14 4h6v6h-6z", "M4 14h6v6H4z", "M14 14h2.500v2.500H14z", "M20 14v1", "M17.500 20H20v-2.500", "M14 20v-.5")
     val Undo by line("undo", "M8.500 5L4 9.500 8.500 14", "M4.500 9.500H14a5 5 0 0 1 0 10h-3.500", mirror = true)
+    val Reply by line("reply", "M9.500 6L4.500 11l5 5", "M5 11h8.500a6 6 0 0 1 6 6v1", mirror = true)
+    val Down by line("down", "M5.500 9l6.500 6.500L18.500 9")
     val Pencil by line("pencil", "M4 20l.9-4.200L16 4.700a1.900 1.900 0 0 1 2.700 0l.6.6a1.900 1.900 0 0 1 0 2.700L8.200 19.100z", "M14 6.800l3.200 3.200")
     val Save by line("save", "M12 4v11", "M8 11.500l4 4 4-4", "M5 16v2a2.500 2.500 0 0 0 2.500 2.500h9A2.500 2.500 0 0 0 19 18v-2")
     val Heart by line("heart", "M12 20s-7.500-4.600-7.500-10A4.200 4.200 0 0 1 12 7.300 4.200 4.200 0 0 1 19.500 10c0 5.400-7.500 10-7.500 10z")

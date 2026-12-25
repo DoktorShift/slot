@@ -5,6 +5,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberUpdatedState
@@ -13,6 +14,7 @@ import androidx.compose.ui.unit.dp
 import dev.slot.core.model.Access
 import dev.slot.core.model.Profile
 import dev.slot.core.model.SlotApp
+import dev.slot.core.net.Feedback
 import dev.slot.core.net.SignerProblem
 import dev.slot.core.net.StoreUnreachable
 import dev.slot.core.platform.PickedFile
@@ -33,6 +35,12 @@ val LocalUi = staticCompositionLocalOf<Ui> { error("no ui") }
 /** Shared by all screens: where we are, and how to do things that take a moment or may fail. */
 class Ui(val slot: Slot, val host: Host, val scope: CoroutineScope, val snacks: SnackbarHostState) {
     val nav = Navigator()
+
+    /** Pictures that are open over everything else. */
+    var viewing by mutableStateOf<Viewing?>(null)
+
+    /** What people said when slot last looked, so that a page never starts empty again. */
+    val talks = mutableStateMapOf<String, Feedback>()
 
     /** How much stands at the bottom of the current page, so that messages don't cover it. */
     var lift by mutableStateOf(0.dp)
