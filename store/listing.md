@@ -32,6 +32,7 @@ You made an Android app, maybe with an AI tool, maybe line by line. slot takes t
 
 - Your app carries a seal that only you have, so nobody else can replace it
 - One recovery file brings everything back on a new device
+- slot makes sure the file doesn’t get lost, and lets you try it before you need it
 - Publish under several names without ever mixing them up
 - slot has no server and no accounts. What you make stays on your device until you publish it
 
@@ -88,6 +89,7 @@ Du hast eine Android-App gebaut, vielleicht mit einem KI-Werkzeug, vielleicht Ze
 
 - Deine App trägt ein Siegel, das nur du hast. Niemand sonst kann sie ersetzen
 - Eine einzige Sicherungsdatei bringt auf einem neuen Gerät alles zurück
+- slot achtet darauf, dass die Datei nicht verloren geht, und lässt dich vorher ausprobieren, ob sie klappt
 - Veröffentliche unter mehreren Namen, ohne sie je zu verwechseln
 - slot hat keinen Server und keine Konten. Was du machst, bleibt auf deinem Gerät, bis du es veröffentlichst
 

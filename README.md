@@ -88,7 +88,7 @@ The [latest release](../../releases/latest) also has a file that ends in `.apk`.
 
 slot walks you through it:
 
-- It gives you a strong password to write down.
+- It gives you a strong password to write down, and checks that you did.
 - It tells you when the file is only on this device, and helps you put it in your cloud folder or on a USB stick.
 - It keeps the file up to date by itself when something new comes along.
 - It lets you try the file, like a fire drill, before you ever need it.
@@ -178,7 +178,7 @@ Yes. Choose *Connect a profile*. Your key stays where it is, and slot asks there
 
 </details>
 
-## Good to know about version 0.5.0
+## Good to know about version 0.5.1
 
 slot is young, and you should know what that means:
 
