@@ -7,15 +7,18 @@ import com.vitorpamplona.quartz.nip01Core.signers.eventTemplate
 import com.vitorpamplona.quartz.nip01Core.crypto.KeyPair
 import com.vitorpamplona.quartz.nip01Core.relay.filters.Filter
 import com.vitorpamplona.quartz.nip01Core.signers.NostrSignerInternal
+import com.vitorpamplona.quartz.nip19Bech32.toNpub
 import com.vitorpamplona.quartz.nip19Bech32.toNsec
 import com.vitorpamplona.quartz.nip22Comments.CommentEvent
 import dev.slot.core.desktop.DesktopPlatform
 import dev.slot.core.desktop.DroppedFile
+import dev.slot.core.io.hexToBytes
 import dev.slot.core.model.Door
 import dev.slot.core.model.Release
 import dev.slot.core.model.SlotApp
 import dev.slot.core.model.Stop
 import dev.slot.core.model.Trouble
+import dev.slot.core.net.Comment
 import dev.slot.core.net.StoreConfig
 import dev.slot.core.net.Thanks
 import dev.slot.core.publish.Intake
@@ -190,10 +193,20 @@ class StoreTest {
         val said = assertNotNull(other.feedback(app.id)).comments.single()
         assertEquals("Lovely app. Dark mode?", said.text)
         assertTrue(!said.answered && !said.fromMe)
-        assertTrue(other.reply(app.id, said, "It's on the way."))
-        val talk = assertNotNull(other.feedback(app.id)).comments
-        assertTrue(talk.single { it.id == said.id }.answered)
-        assertEquals(said.id, talk.single { it.fromMe }.replyTo)
+        assertEquals("1.0.0", said.version)
+        val answer = assertNotNull(other.reply(app.id, said, "It's on the way."))
+        // An answer to the answer, a comment of one's own, and a record that carries a link to a person.
+        assertNotNull(other.reply(app.id, answer, "And here it is."))
+        delay(1100)
+        assertNotNull(other.comment(app.id, "New: a dark mode. Thanks to nostr:${other.signers.create().publicKey.hexToBytes().toNpub()}"))
+        val talk = assertNotNull(other.feedback(app.id))
+        assertTrue(talk.comments.single { it.id == said.id }.answered)
+        assertEquals(said.id, talk.comments.single { it.id == answer.id }.replyTo)
+        assertEquals(2, talk.threads.size)
+        val own = talk.threads.first().voice as Comment
+        assertTrue(own.fromMe && own.replyTo == null && "](https://zapstore.dev/profile/npub1" in own.text, own.text)
+        assertEquals(app.live!!.versionName, own.version)
+        assertEquals(listOf("Lovely app. Dark mode?", "It's on the way.", "And here it is."), generateSequence(talk.threads.last()) { it.answers.singleOrNull() }.map { it.voice.text }.toList())
 
         // A release from another tool appears here, a text that only exists here stays.
         other.update { s -> s.withApp(s.app(app.id)!!.let { it.copy(releases = it.releases.drop(1), edited = true, listing = it.listing.copy(summary = "Not published yet")) }) }

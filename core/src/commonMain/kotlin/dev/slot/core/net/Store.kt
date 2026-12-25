@@ -14,6 +14,8 @@ data class StoreConfig(
     /** The name uploads are authorized for, as the file server knows itself. */
     val filesHost: String,
     val appPage: String,
+    /** Where the store shows a person and their apps. */
+    val personPage: String,
     val requestPage: String,
     /** Where the store explains publicly why an app or publisher was removed. */
     val bansPage: String,
@@ -54,6 +56,7 @@ data class StoreConfig(
             files = "https://cdn.zapstore.dev",
             filesHost = "cdn.zapstore.dev",
             appPage = "https://zapstore.dev/apps",
+            personPage = "https://zapstore.dev/profile",
             requestPage = "https://github.com/zapstore/zapstore/issues/new",
             bansPage = "https://zapstore.dev/bans",
             termsPage = "https://zapstore.dev/terms",

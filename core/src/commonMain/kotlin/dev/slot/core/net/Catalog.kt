@@ -73,15 +73,6 @@ class PublicProfile(val id: String, val name: String?, val picture: String?, val
 /** What the store charges a new publisher, when it says so. */
 class EntryFee(val amount: Long, val unit: String, val page: String?)
 
-class Comment(val event: CommentEvent, val author: String, val picture: String?, val fromMe: Boolean, val answered: Boolean, val replyTo: String?) {
-    val id get() = event.id
-    val text get() = event.content
-    val at get() = event.createdAt
-}
-
-/** What people say about an app, from the places Zapstore itself reads. */
-class Feedback(val comments: List<Comment>, val thanksSats: Long, val reports: List<String>)
-
 /** Reads the public catalog. Knows nothing about secrets. */
 class Catalog(private val relays: Relays, private val http: HttpClient, private val config: StoreConfig) {
     /** The app's entry, or null when the store has none. Throws [StoreUnreachable] when it can't be asked. */
@@ -175,27 +166,38 @@ class Catalog(private val relays: Relays, private val http: HttpClient, private 
     /** Comments, thanks and reports about an app. [publishers] are the keys its page was ever signed by. */
     suspend fun feedback(packageId: String, publishers: List<String>, me: String?, wallet: ThanksAddress.Works?): Feedback {
         val addresses = publishers.distinct().map { Events.address(it, packageId) }
+        // Many wallet services leave the app out of their receipt. Those are found by who was paid, and sorted by the request inside.
+        val paid = if (wallet?.service == null) null else Filter(kinds = listOf(ZapReceiptEvent.KIND), tags = mapOf("p" to publishers.distinct()), limit = 500)
         val events = ask(
             listOf(config.relay) + config.commentRelays,
-            Filter(kinds = listOf(Kinds.COMMENT), tags = mapOf("A" to addresses), limit = 200),
-            Filter(kinds = listOf(Kinds.COMMENT), tags = mapOf("i" to listOf(packageId)), limit = 200),
-            Filter(kinds = listOf(ReportEvent.KIND, ZapReceiptEvent.KIND), tags = mapOf("a" to addresses), limit = 200),
+            *listOfNotNull(
+                Filter(kinds = listOf(Kinds.COMMENT), tags = mapOf("A" to addresses), limit = 200),
+                Filter(kinds = listOf(Kinds.COMMENT), tags = mapOf("i" to listOf(packageId)), limit = 200),
+                Filter(kinds = listOf(ReportEvent.KIND, ZapReceiptEvent.KIND), tags = mapOf("a" to addresses), limit = 200),
+                paid,
+            ).toTypedArray(),
         )
         val comments = events.filterIsInstance<CommentEvent>()
             .filter { c -> c.content.isNotBlank() && (c.rootAddressIds().any { it in addresses } || c.tagValues("i").contains(packageId)) }
-            .sortedByDescending { it.createdAt }.take(100)
-        val people = comments.map { it.pubKey }.distinct()
+            .sortedByDescending { it.createdAt }.take(200)
+        // Anyone can write a receipt. Only the developer's own wallet service can write a true one.
+        val receipts = if (wallet?.service == null) emptyList() else events.filterIsInstance<ZapReceiptEvent>().filter { r ->
+            (r.tagValues("a") + r.zapRequest?.zappedAddresses().orEmpty()).any { it in addresses } && ZapReceiptValidator.validate(r, wallet.service, wallet.address) == ZapReceiptValidator.Result.Valid
+        }
+        val people = (comments.map { it.pubKey } + receipts.mapNotNull { it.zapSender() } + comments.flatMap { Mentions.people(it.content) } + receipts.flatMap { Mentions.people(it.zapRequest?.content.orEmpty()) }).distinct().take(300)
         val names = if (people.isEmpty()) emptyMap() else runCatching { ask(listOf(config.relay) + config.directories, Filter(kinds = listOf(Kinds.PROFILE), authors = people, limit = people.size)) }
             .getOrElse { if (it is CancellationException) throw it else emptyList() }
             .filterIsInstance<MetadataEvent>().groupBy { it.pubKey }.mapValues { (_, all) -> runCatching { all.maxBy { it.createdAt }.contactMetaData() }.getOrNull() }
         val answeredByMe = comments.filter { it.pubKey == me }.flatMap { it.replyEventIds() }.toSet()
+        val called = names.mapNotNull { (key, who) -> who?.bestName()?.trim()?.ifEmpty { null }?.let { key to it } }.toMap()
+        fun picture(key: String) = names[key]?.profilePicture()?.takeIf { it.startsWith("https://") }
+        fun readable(text: String) = Mentions.readable(text, called, config::personLink)
         return Feedback(
-            comments.map { c ->
-                val who = names[c.pubKey]
-                Comment(c, who?.bestName()?.trim().orEmpty(), who?.profilePicture()?.takeIf { it.startsWith("https://") }, c.pubKey == me, c.id in answeredByMe, c.replyEventIds().firstOrNull())
+            comments.map { c -> Comment(c, called[c.pubKey].orEmpty(), picture(c.pubKey), c.pubKey == me, c.id in answeredByMe, readable(c.content)) },
+            receipts.map { r ->
+                val who = r.zapSender().orEmpty()
+                ThankYou(r.id, who, called[who].orEmpty(), picture(who), readable(r.zapRequest?.content.orEmpty()), r.createdAt, r.amount()?.toLongValue() ?: 0L)
             },
-            // Anyone can write a receipt. Only the developer's own wallet service can write a true one.
-            events.filterIsInstance<ZapReceiptEvent>().filter { wallet?.service != null && ZapReceiptValidator.validate(it, wallet.service, wallet.address) == ZapReceiptValidator.Result.Valid }.sumOf { it.amount()?.toLongValue() ?: 0L },
             events.filterIsInstance<ReportEvent>().filter { it.pubKey != me }.map { it.content.trim() },
         )
     }

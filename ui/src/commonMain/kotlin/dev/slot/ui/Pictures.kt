@@ -72,7 +72,7 @@ object Pictures : PictureTool {
         return PictureTool.Result(encodePicture(image, PictureFormat.Jpeg, 88), PictureFormat.Jpeg.mime, image.width, image.height)
     }
 
-    private fun scale(image: ImageBitmap, longSide: Int): ImageBitmap {
+    internal fun scale(image: ImageBitmap, longSide: Int): ImageBitmap {
         val k = longSide.toFloat() / maxOf(image.width, image.height)
         if (k >= 1f) return image
         val w = (image.width * k).roundToInt().coerceAtLeast(1)

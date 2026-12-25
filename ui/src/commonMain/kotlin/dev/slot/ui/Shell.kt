@@ -23,6 +23,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
@@ -61,6 +62,7 @@ fun SlotWindow(slot: Slot, host: Host, opened: Flow<PickedFile> = emptyFlow(), s
                     val command = e.isMetaPressed || e.isCtrlPressed
                     when {
                         e.type != KeyEventType.KeyDown -> false
+                        e.key == Key.Escape && ui.viewing != null -> { ui.viewing = null; true }
                         e.key == Key.Escape && ui.nav.canGoBack -> { ui.nav.back(); true }
                         command && e.key == Key.O -> { ui.addFile(); true }
                         command && e.key == Key.Comma -> { ui.nav.root(Route.Settings); true }
@@ -68,9 +70,12 @@ fun SlotWindow(slot: Slot, host: Host, opened: Flow<PickedFile> = emptyFlow(), s
                     }
                 },
             ) {
-                if (loaded) Shell(ui, state)
+                val viewing = ui.viewing
+                // Whoever listens to the screen hears only the picture that is open.
+                if (loaded) Box(if (viewing != null) Modifier.clearAndSetSemantics {} else Modifier) { Shell(ui, state) }
                 Approval(slot, ui)
                 Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).padding(16.dp), Alignment.TopCenter) { ApprovalPill(ui) }
+                Crossfade(viewing) { v -> if (v != null) CompositionLocalProvider(LocalCompact provides (LocalWindowInfo.current.containerDpSize.width < 600.dp)) { Viewer(v) { ui.viewing = null } } }
                 AnimatedVisibility(hovering, enter = fadeIn(), exit = fadeOut()) { DropCurtain() }
                 val lift by animateDpAsState(ui.lift)
                 Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).padding(16.dp).padding(bottom = lift), Alignment.BottomCenter) {
@@ -135,10 +140,10 @@ private fun Shell(ui: Ui, state: SlotState) = BoxWithConstraints(Modifier.fillMa
     LaunchedEffect(place) { if (seek.currentState !== place || seek.targetState !== place) seek.animateTo(place) }
     // The page behind shows through while the finger is still deciding.
     BackPress(
-        ui.nav.canGoBack,
-        onPreview = { share -> ui.nav.previous?.let { seek.seekTo(share.coerceIn(0f, 1f), it) } },
-        onCancel = { scope.launch { seek.animateTo(ui.nav.place) } },
-        onBack = { ui.nav.back(); ui.nav.canGoBack },
+        ui.nav.canGoBack || ui.viewing != null,
+        onPreview = { share -> if (ui.viewing == null) ui.nav.previous?.let { seek.seekTo(share.coerceIn(0f, 1f), it) } },
+        onCancel = { if (ui.viewing == null) scope.launch { seek.animateTo(ui.nav.place) } },
+        onBack = { if (ui.viewing != null) ui.viewing = null else ui.nav.back(); ui.nav.canGoBack },
     )
     CompositionLocalProvider(LocalWide provides wide, LocalCompact provides compact) {
         Row(Modifier.fillMaxSize()) {

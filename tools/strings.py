@@ -344,6 +344,34 @@ talk_title|What people say|Was andere sagen
 talk_none|No comments yet. People write them on your app’s page in Zapstore.|Noch keine Kommentare. Sie entstehen auf der Seite deiner App bei Zapstore.
 talk_offline|Comments couldn’t be loaded.|Die Kommentare konnten nicht geladen werden.
 talk_answer|Answer|Antworten
+talk_write|Write|Schreiben
+talk_comment|Write a comment|Kommentar schreiben
+talk_comment_label|Your comment, visible to everyone|Dein Kommentar, für alle sichtbar
+talk_send_comment|Send comment|Kommentar senden
+talk_comment_sent|Comment sent|Kommentar gesendet
+talk_count|Comments: %1$d|Kommentare: %1$d
+talk_you|You|Du
+talk_on|on|zu
+talk_sats|%1$s sats|%1$s Sats
+talk_hide|Hide answers|Antworten ausblenden
+talk_show_one|Show 1 answer|1 Antwort zeigen
+talk_show|Show %1$d answers|%1$d Antworten zeigen
+talk_older|Show older comments|Ältere Kommentare zeigen
+talk_copy|Copy text|Text kopieren
+talk_person|Show on Zapstore|Bei Zapstore zeigen
+ago_now|now|gerade
+ago_minutes|%1$d min|%1$d Min.
+ago_hours|%1$d h|%1$d Std.
+ago_day|yesterday|gestern
+ago_days|%1$d days|%1$d Tage
+pictures_none|Add pictures of your app|Bilder deiner App hinzufügen
+pictures_none_note|People see them first on your app’s page. Two or three are enough.|Auf der Seite deiner App sieht man sie zuerst. Zwei oder drei genügen.
+picture_open|Picture %1$d of %2$d, open large|Bild %1$d von %2$d, groß öffnen
+picture_failed|Picture %1$d of %2$d couldn’t be loaded. Try again|Bild %1$d von %2$d wurde nicht geladen. Erneut versuchen
+picture_place|%1$d of %2$d|%1$d von %2$d
+picture_before|Previous picture|Voriges Bild
+picture_after|Next picture|Nächstes Bild
+picture_look|View large|Groß ansehen
 talk_answer_label|Your answer, visible to everyone|Deine Antwort, für alle sichtbar
 talk_send|Send answer|Antwort senden
 talk_sent|Answer sent|Antwort gesendet
