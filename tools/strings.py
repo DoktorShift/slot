@@ -118,7 +118,7 @@ profile_local_note|No email, no password. This profile lives on this device and 
 profile_have|I already have a profile|Ich habe schon ein Profil
 profile_new|New profile|Neues Profil
 profile_pick_note|Once an app is published, it stays with its profile.|Nach der Veröffentlichung bleibt eine App bei ihrem Profil.
-step_recovery_title|One file to keep safe|Eine Datei zum Aufbewahren
+step_recovery_title|One file brings it all back|Eine Datei bringt alles zurück
 recovery_password|Choose a password|Passwort wählen
 recovery_password_hint|At least 10 characters. slot can’t reset it.|Mindestens 10 Zeichen. slot kann es nicht zurücksetzen.
 recovery_repeat|Repeat the password|Passwort wiederholen
@@ -607,24 +607,23 @@ pack_word_no_pictures|pictures|Bilder
 pack_word_news|what’s new|Neuigkeiten
 pack_filled|This comes from your package. Read it once, because it’s what people will see.|Das kommt aus deinem Paket. Lies es einmal durch, denn genau das sehen die Leute.
 link_title|Open this page?|Diese Seite öffnen?
-link_doubt_title|Look twice before you open this|Schau lieber zweimal hin
+link_doubt_title|Look twice|Schau zweimal hin
 link_open|Open|Öffnen
 link_open_anyway|Open anyway|Trotzdem öffnen
 link_leave|Don’t open|Nicht öffnen
 link_copy|Copy the address|Adresse kopieren
 link_never|Somebody wrote this link in a comment. slot and Zapstore never ask for your recovery file or a password.|Jemand hat diesen Link in einen Kommentar geschrieben. slot und Zapstore fragen nie nach deiner Sicherungsdatei oder einem Passwort.
-link_store|Zapstore’s own site|Die Seite von Zapstore selbst
 link_disguised|The link says something else than where it goes.|Der Link verspricht etwas anderes, als er öffnet.
-link_not_store|This isn’t Zapstore’s own site.|Das ist nicht die Seite von Zapstore.
+link_not_store|This isn’t Zapstore’s own site, even if it looks like it.|Das ist nicht die Seite von Zapstore, auch wenn es so aussieht.
 link_letters|The address has unusual letters. It may imitate a site you know.|Die Adresse hat ungewöhnliche Buchstaben. Vielleicht ahmt sie eine bekannte Seite nach.
 link_number|This is a bare number. Real sites have a name.|Das ist nur eine Nummer. Echte Seiten haben einen Namen.
 link_download|This downloads a program or an archive. Open it only if you know and trust the person.|Hier wird ein Programm oder Archiv geladen. Öffne es nur, wenn du die Person kennst und ihr vertraust.
-step_recovery_body|It holds your app’s seal. If this device ever breaks, the file and its password bring everything back.|Darin liegt das Siegel deiner App. Falls dieses Gerät kaputtgeht, bringen die Datei und ihr Passwort alles zurück.
-recovery_yours|Your password for the file|Dein Passwort für die Datei
-recovery_write|Write it on paper or save it in your password manager. slot can’t reset it.|Schreib es auf Papier oder speichere es in deinem Passwortmanager. slot kann es nicht zurücksetzen.
-recovery_last|Written down? Type the last four characters|Aufgeschrieben? Tippe die letzten vier Zeichen
-recovery_last_wrong|Those aren’t the last four. Check what you wrote down.|Das sind nicht die letzten vier. Prüf, was du aufgeschrieben hast.
-recovery_own|Choose my own password|Eigenes Passwort wählen
+step_recovery_body|If this device ever breaks, you need two things: this file and its password.|Falls dieses Gerät kaputtgeht, brauchst du zwei Dinge: diese Datei und ihr Passwort.
+recovery_yours|Write this down|Schreib das auf
+recovery_write|On paper or in your password manager. slot can’t reset it.|Auf Papier oder in deinem Passwortmanager. slot kann es nicht zurücksetzen.
+recovery_last|Now type the last four|Tippe jetzt die letzten vier
+recovery_last_wrong|Those aren’t the last four. Look at what you wrote down.|Das sind nicht die letzten vier. Schau, was du aufgeschrieben hast.
+recovery_own|I’d rather choose my own|Lieber selbst eins wählen
 recovery_offered|Take slot’s password instead|Doch das Passwort von slot nehmen
 recovery_simple|Too easy to guess. Try a few words that don’t belong together.|Zu leicht zu erraten. Nimm ein paar Wörter, die nicht zusammengehören.
 recovery_same_password|The file gets the same password as before.|Die Datei bekommt dasselbe Passwort wie bisher.
@@ -637,64 +636,81 @@ password_new_body|slot saves a new recovery file with it. Older files still open
 project_title|That’s a project folder|Das ist ein Projektordner
 project_body|Files in there often end up in public, for example on GitHub. Nothing was saved. Choose another place, such as your cloud folder.|Dateien darin landen oft öffentlich, zum Beispiel auf GitHub. Es wurde nichts gespeichert. Wähle einen anderen Ort, etwa deinen Cloud-Ordner.
 project_refused|Not saved: that’s a project folder, and those often end up in public.|Nicht gesichert: Das ist ein Projektordner, und die landen oft öffentlich.
-copy_title|One more copy, somewhere else|Noch eine Kopie an einem anderen Ort
-copy_body|Right now the file is only on this device. If the device breaks or gets lost, the file goes with it.|Im Moment liegt die Datei nur auf diesem Gerät. Geht es kaputt oder verloren, ist auch die Datei weg.
-copy_body_loose|The file is in a folder that gets tidied up now and then. And if this device breaks, the file goes with it.|Die Datei liegt in einem Ordner, der ab und zu aufgeräumt wird. Und geht dieses Gerät kaputt, ist auch die Datei weg.
-copy_body_web|Your browser put the file into the downloads. Copy it to one of these places, because downloads get tidied up and devices break.|Dein Browser hat die Datei in die Downloads gelegt. Kopiere sie an einen dieser Orte, denn Downloads werden aufgeräumt und Geräte gehen kaputt.
-copy_cloud|Your cloud folder, such as iCloud Drive, Google Drive or Dropbox. Without the password, nobody can open the file there.|Dein Cloud-Ordner, zum Beispiel iCloud Drive, Google Drive oder Dropbox. Ohne Passwort kann die Datei dort niemand öffnen.
-copy_stick|A USB stick that you put in a drawer.|Ein USB-Stick, den du in eine Schublade legst.
-copy_never|Not in a chat and not in your app’s project folder. Others could get hold of it there.|Nicht in einen Chat und nicht in den Projektordner deiner App. Dort könnten andere darankommen.
+copy_title|Where should the second one go?|Wohin mit der zweiten?
+copy_body|So far the file is only on this device. If the device breaks, the file goes with it.|Bisher liegt die Datei nur auf diesem Gerät. Geht es kaputt, ist auch die Datei weg.
+copy_body_loose|The first one is in a folder that gets tidied up now and then. And if this device breaks, it goes with it.|Die erste liegt in einem Ordner, der ab und zu aufgeräumt wird. Und geht dieses Gerät kaputt, ist sie weg.
+copy_body_web|Your browser put the first one into the downloads. Those get tidied up, and devices break.|Dein Browser hat die erste in die Downloads gelegt. Die werden aufgeräumt, und Geräte gehen kaputt.
+copy_cloud|Into my cloud|In meine Cloud
+copy_stick|Onto a stick|Auf einen Stick
+copy_never|Not into a chat, and not into your app’s project. Others could get hold of it there.|Nicht in einen Chat und nicht in das Projekt deiner App. Dort könnten andere darankommen.
 copy_save|Save a copy|Kopie sichern
 copy_moved|Done, the copy is there|Fertig, die Kopie liegt dort
-copy_mine|I’ve already put one there|Dort liegt schon eine
+copy_mine|There’s already one elsewhere|Woanders liegt schon eine
 copy_later|Remind me later|Später erinnern
 copy_done|Good. Your apps are safe now.|Gut. Deine Apps sind jetzt sicher.
 copy_still|That’s still on this device|Das ist immer noch auf diesem Gerät
 copy_still_body|Choose your cloud folder or a USB stick.|Wähle deinen Cloud-Ordner oder einen USB-Stick.
-copy_nudge_title|Your recovery file is only on this device|Deine Sicherungsdatei liegt nur auf diesem Gerät
-copy_nudge_body|If the device breaks, the file is gone too, and your apps can’t be updated any more.|Geht das Gerät kaputt, ist auch die Datei weg, und deine Apps lassen sich nicht mehr aktualisieren.
-copy_nudge_action|Put a copy elsewhere|Kopie woanders ablegen
+copy_nudge_body|Your recovery file is only on this device. If it breaks, the file is gone too, and your apps can’t be updated any more.|Deine Sicherungsdatei liegt nur auf diesem Gerät. Geht es kaputt, ist auch sie weg, und deine Apps lassen sich nicht mehr aktualisieren.
+copy_nudge_action|Put a copy elsewhere|Kopie ablegen
 safety|Keep your apps safe|Deine Apps absichern
-safety_body|You need two things: one file and its password. With them you get everything back, on any device.|Du brauchst zwei Dinge: eine Datei und ihr Passwort. Damit bekommst du auf jedem Gerät alles zurück.
 safety_nothing|There’s nothing to save yet. As soon as slot makes a key for you, it will tell you.|Noch gibt es nichts zu sichern. Sobald slot einen Schlüssel für dich macht, sagt es dir Bescheid.
-safety_none|Nothing to save yet|Noch nichts zu sichern
 safety_only|Only on this device so far|Bisher nur auf diesem Gerät
+safety_none|Nothing to save yet|Noch nichts zu sichern
 safety_good|Your apps are safe|Deine Apps sind sicher
-safety_file|Saved on %1$s, %2$s|Gesichert am %1$s, %2$s
-spot_loose|in your downloads or on the desktop|in den Downloads oder auf dem Schreibtisch
-spot_cloud|in your cloud folder|in deinem Cloud-Ordner
-spot_stick|on a stick or another disk|auf einem Stick oder einer anderen Platte
-spot_device|on this device|auf diesem Gerät
-safety_copy|A copy outside this device|Eine Kopie außerhalb dieses Geräts
-safety_copy_same|Yes, the file itself is there|Ja, die Datei selbst liegt dort
-safety_copy_yes|Yes, you put one there|Ja, du hast eine abgelegt
+spot_cloud|In your cloud|In deiner Cloud
+spot_stick|On a stick|Auf einem Stick
+safety_copy|Second copy|Zweite Kopie
+safety_copy_yes|You put one there|Hast du abgelegt
 safety_copy_no|Not yet|Noch nicht
 safety_try|Try your recovery file|Sicherungsdatei ausprobieren
-safety_tried|It worked on %1$s|Hat am %1$s funktioniert
-safety_untried|Not tried yet. It takes a minute.|Noch nicht probiert. Es dauert eine Minute.
-safety_password|Your password for the file|Dein Passwort für die Datei
-safety_password_note|This device knows it. A new one won’t.|Dieses Gerät kennt es. Ein neues nicht.
-safety_password_body|Write it on paper or save it in your password manager, but not right next to the file.|Schreib es auf Papier oder speichere es in deinem Passwortmanager, aber nicht direkt neben der Datei.
+safety_untried|Not yet|Noch nicht
+safety_password|Show the password|Passwort zeigen
+safety_password_body|Keep it on paper or in your password manager, but not right next to the file.|Bewahre es auf Papier oder im Passwortmanager auf, aber nicht direkt neben der Datei.
 safety_renews|When something new comes along, slot updates this file by itself. Leave it where it is and don’t rename it.|Kommt etwas Neues dazu, aktualisiert slot diese Datei von selbst. Lass sie dort liegen und benenne sie nicht um.
-safety_why|Why this matters|Warum das wichtig ist
-safety_seal|Each of your apps has its own seal, a secret key that only you have. Phones accept an update only with the same seal.|Jede deiner Apps hat ein eigenes Siegel, einen geheimen Schlüssel, den nur du hast. Handys nehmen Updates nur mit demselben Siegel an.
-safety_lost|New device? Install slot, choose “Open a recovery file” and type the password. That’s all.|Neues Gerät? Installiere slot, wähle „Sicherungsdatei öffnen“ und tippe das Passwort. Das war’s.
-safety_gone|Nobody can replace a lost seal, not even slot or Zapstore. People would have to install a new app, and you would start over.|Ein verlorenes Siegel kann niemand ersetzen, auch slot und Zapstore nicht. Alle müssten eine neue App installieren, und du fängst von vorn an.
-safety_yours|Keep it to yourself|Behalte es für dich
-safety_nobody|Never send the file or its password to anyone. slot and Zapstore never ask for them. Whoever does wants to take over your app.|Schick die Datei und ihr Passwort niemandem. slot und Zapstore fragen nie danach. Wer es tut, will deine App übernehmen.
-safety_ai|Don’t give it to an AI, and don’t put it into your app’s project or on GitHub.|Gib es keiner KI, und leg es nicht in das Projekt deiner App oder auf GitHub.
-safety_signer|%1$s lives in a signer app, not in this file. Back it up in the signer app.|%1$s liegt in einer Signier-App, nicht in dieser Datei. Sichere es in der Signier-App.
-safety_web|This is slot in a browser. If you clear the browser’s data, your profile is gone here. The recovery file brings it back.|Das ist slot im Browser. Löschst du die Browserdaten, ist dein Profil hier weg. Die Sicherungsdatei bringt es zurück.
+safety_lost|Install slot on another one, choose “Open a recovery file” and type the password. Your apps and profiles are back.|Installiere slot auf einem anderen, wähle „Sicherungsdatei öffnen“ und tippe das Passwort. Deine Apps und Profile sind wieder da.
+safety_gone|As long as this device works, just save a new one. If both are gone, nobody can help, not even slot or Zapstore: phones accept an update only with the same seal, and only you had it.|Solange dieses Gerät läuft, sichere einfach eine neue. Ist beides weg, kann niemand helfen, auch slot und Zapstore nicht: Handys nehmen Updates nur mit demselben Siegel an, und das hattest nur du.
+safety_nobody|Only you. slot and Zapstore never ask for the file or its password. Whoever does wants to take over your app.|Nur du. slot und Zapstore fragen nie nach der Datei oder ihrem Passwort. Wer es tut, will deine App übernehmen.
+safety_ai|Don’t give it to an AI either, and don’t put it into your app’s project or on GitHub.|Gib sie auch keiner KI, und leg sie nicht in das Projekt deiner App oder auf GitHub.
+safety_signer|No. %1$s lives in a signer app. Back it up there.|Nein. %1$s liegt in einer Signier-App. Sichere es dort.
+safety_web|Then your profile is gone from it. The recovery file brings it back.|Dann ist dein Profil dort weg. Die Sicherungsdatei bringt es zurück.
 try_body|Do what you would do on a new device: find the file and type its password. Nothing changes here.|Mach, was du auf einem neuen Gerät tun würdest: Such die Datei und tippe ihr Passwort. Hier ändert sich nichts.
 try_action|Try it|Ausprobieren
 try_no_file|I can’t find it|Ich finde sie nicht
 try_no_password|I don’t know the password any more|Ich weiß das Passwort nicht mehr
-try_good_title|It works|Sie funktioniert
-try_good_body|On a new device, you would get this back. Put the file back where it was.|Auf einem neuen Gerät bekämst du das zurück. Leg die Datei wieder dorthin, wo sie war.
+try_good_title|Everything comes back|Alles kommt zurück
+try_good_body|This is what you’d get on a new device. Put the file back where it was.|Das bekämst du auf einem neuen Gerät. Leg die Datei wieder dorthin, wo sie war.
 try_old_title|This is an older file|Das ist eine ältere Datei
 try_old_body|It opens, but the key for %1$s is missing. Save a new file and use that one from now on.|Sie geht auf, aber der Schlüssel für %1$s fehlt. Sichere eine neue Datei und nimm ab jetzt diese.
 try_nudge_title|Would you still find your recovery file?|Würdest du deine Sicherungsdatei noch finden?
 try_nudge_body|Try it once while everything is fine. Anything missing can still be put right now.|Probier sie einmal aus, solange alles in Ordnung ist. Was fehlt, lässt sich jetzt noch richten.
+recovery_last_right|That’s right. Now save the file.|Stimmt. Jetzt noch die Datei sichern.
+copy_cloud_note|iCloud, Google Drive, Dropbox|iCloud, Google Drive, Dropbox
+copy_stick_note|Plug it in first|Steck ihn zuerst ein
+copy_move_cloud|Drag “%1$s” from your downloads into your cloud folder.|Zieh „%1$s“ aus den Downloads in deinen Cloud-Ordner.
+copy_move_stick|Drag “%1$s” from your downloads onto the stick.|Zieh „%1$s“ aus den Downloads auf den Stick.
+watch_unsaved|Your apps aren’t safe yet|Deine Apps sind noch nicht sicher
+watch_outdated|Your file is missing a key|Deiner Datei fehlt ein Schlüssel
+watch_outdated_body|slot made a new key since you saved it. Save the file again, and it’s complete.|Seit dem Sichern hat slot einen neuen Schlüssel gemacht. Sichere die Datei noch einmal, dann ist sie vollständig.
+watch_here|Only one step left|Nur noch ein Schritt
+watch_safe|Even if this device breaks tomorrow, you get everything back.|Selbst wenn dieses Gerät morgen kaputtgeht, bekommst du alles zurück.
+watch_safe_untried|Even if this device breaks tomorrow. Want to see that it really works?|Selbst wenn dieses Gerät morgen kaputtgeht. Willst du sehen, dass es wirklich klappt?
+safety_tested|Tried out|Ausprobiert
+ask_broken|What if this device breaks?|Was, wenn dieses Gerät kaputtgeht?
+ask_gone|What if I lose the file?|Was, wenn ich die Datei verliere?
+ask_who|Who may have it?|Wer darf sie haben?
+ask_forgot|What if I forget the password?|Was, wenn ich das Passwort vergesse?
+ask_forgot_answer|This device still knows it and shows it to you here. On a new device, nobody can. So write it down.|Dieses Gerät kennt es noch und zeigt es dir hier. Auf einem neuen kann das niemand. Schreib es also auf.
+ask_signer|Is %1$s in there too?|Ist %1$s auch dabei?
+ask_web|What if I clear my browser?|Was, wenn ich meinen Browser leere?
+try_profiles|With it: %1$s|Dazu: %1$s
+link_says|It says|Da steht
+link_leads|It leads to|Es führt zu
+stamp_store|Zapstore’s own|Von Zapstore
+stamp_not_store|Not Zapstore|Nicht Zapstore
+stamp_letters|Odd letters|Fremde Buchstaben
+stamp_disguised|Says something else|Vorgetäuscht
+stamp_number|Only a number|Nur eine Nummer
+stamp_download|A download|Ein Download
 key_leaves_go|Take it out anyway|Trotzdem herausnehmen
 key_leaves_file|I only want to be safe|Ich will nur abgesichert sein
 key_leaves_who|Whoever has it can act as you. Nobody who really wants to help will ever ask for it.|Wer es hat, kann in deinem Namen handeln. Niemand, der wirklich helfen will, fragt danach.

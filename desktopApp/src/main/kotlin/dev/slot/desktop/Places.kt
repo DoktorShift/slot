@@ -27,6 +27,24 @@ internal object Places {
         return if (loose.any { folder.startsWith(it) }) Spot.Loose else Spot.Device
     }
 
+    /** The first place of this kind on this computer, and what people call it. Null when there is none, for example no stick plugged in. */
+    fun near(spot: Spot, home: File = File(System.getProperty("user.home"))): Pair<File, String>? = runCatching {
+        when (spot) {
+            Spot.Cloud -> {
+                val icloud = File(home, "Library/Mobile Documents/com~apple~CloudDocs")
+                // macOS adds the account's address to these names, which is nobody's business on the screen.
+                val synced = File(home, "Library/CloudStorage").listFiles().orEmpty().filter { it.isDirectory && !it.isHidden }.map { it to (BRANDS[it.name.substringBefore('-').lowercase()] ?: it.name.substringBefore('-')) }
+                val plain = home.listFiles().orEmpty().filter { it.isDirectory && cloud(it.name.lowercase()) }.map { it to it.name.substringBefore(" - ").substringBefore(" (") }
+                (listOf(icloud to "iCloud Drive").filter { it.first.isDirectory } + synced + plain).firstOrNull()
+            }
+            Spot.Stick -> (if (System.getProperty("os.name").startsWith("Windows")) File.listRoots().orEmpty().toList() else listOf("/Volumes", "/media/${home.name}", "/run/media/${home.name}").flatMap { File(it).listFiles().orEmpty().toList() })
+                .firstOrNull { it.isDirectory && !it.isHidden && it.canWrite() && away(it, home) }?.let { it to it.name.ifEmpty { it.path } }
+            else -> null
+        }
+    }.getOrNull()
+
+    private val BRANDS = mapOf("googledrive" to "Google Drive", "onedrive" to "OneDrive", "protondrive" to "Proton Drive")
+
     /** "OneDrive - Work" and "Dropbox (Private)" are the real thing, "megaproject" isn't. */
     private fun cloud(name: String) = CLOUDS.any { name == it || name.startsWith(it) && !name[it.length].isLetterOrDigit() }
 

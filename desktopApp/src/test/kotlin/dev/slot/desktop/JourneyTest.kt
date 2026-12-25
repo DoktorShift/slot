@@ -138,11 +138,12 @@ class JourneyTest {
             me.tap(t("No, or only me", "Nein, oder nur ich")); me.tap(t("Make it mine", "Zu meiner machen"))
             me.waitFor(t("Who is it from?", "Von wem ist sie?")); me.type(t("Name", "Name"), "Nordwand Studio"); me.look("profile")
             me.tap(t("Continue", "Weiter"))
-            me.waitFor(t("One file to keep safe", "Eine Datei zum Aufbewahren")); me.look("recovery")
-            val word = onAllNodesWithText("-", substring = true).fetchSemanticsNodes().flatMap { it.config[androidx.compose.ui.semantics.SemanticsProperties.Text] }.map { it.text }.first { Regex("([a-z0-9]{4}-){4}[a-z0-9]{4}").matches(it) }
-            me.type(t("Written down? Type the last four characters", "Aufgeschrieben? Tippe die letzten vier Zeichen"), word.takeLast(4))
+            me.waitFor(t("One file brings it all back", "Eine Datei bringt alles zurück")); me.look("recovery")
+            me.tap(t("Copy", "Kopieren")); val word = host.clipboard
+            assertTrue(Regex("([a-z0-9]{4}-){4}[a-z0-9]{4}").matches(word))
+            me.type(t("Now type the last four", "Tippe jetzt die letzten vier"), word.takeLast(4))
             me.tap(t("Save recovery file", "Sicherungsdatei sichern"))
-            me.waitFor(t("One more copy, somewhere else", "Noch eine Kopie an einem anderen Ort")); me.look("copy")
+            me.waitFor(t("Where should the second one go?", "Wohin mit der zweiten?")); me.look("copy")
             me.tap(t("Remind me later", "Später erinnern"))
             me.waitFor(t("How should people see it?", "Stell deine App vor"))
             assertTrue(saved.listFiles()!!.single().name.endsWith(".slotrecovery"))

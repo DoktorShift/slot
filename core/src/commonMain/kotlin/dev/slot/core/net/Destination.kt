@@ -17,8 +17,9 @@ enum class Doubt {
 /**
  * Where a link really leads. [url] is exactly what was examined and the only thing that may be opened. [site] is the part of the address
  * that somebody owns, such as example.org; what stands in front of it ([before]) can be anything the owner likes, and so can [path].
+ * [said] is what the link shows.
  */
-class Destination(val url: String, val before: String, val site: String, val path: String, val doubts: Set<Doubt>, val written: Boolean, val store: Boolean) {
+class Destination(val url: String, val before: String, val site: String, val path: String, val doubts: Set<Doubt>, val written: Boolean, val store: Boolean, val said: String = "") {
     /** The address as it is shown. */
     val address: String get() = before + site + path
 }
@@ -54,7 +55,7 @@ fun StoreConfig.destination(link: String, words: String): Destination? {
         if (rest.substring(end).substringBefore('?').substringBefore('#').substringAfterLast('/').substringAfterLast('.', "").lowercase() in PROGRAMS) add(Doubt.Download)
     }
     // Browsers ask for the safe connection first nowadays, and slot opens nothing else.
-    return Destination("https://" + (if (port.isEmpty() || port == "80") host else "$host:$port") + rest.substring(end), host.removeSuffix(site), site, path, doubts, written, own)
+    return Destination("https://" + (if (port.isEmpty() || port == "80") host else "$host:$port") + rest.substring(end), host.removeSuffix(site), site, path, doubts, written, own, said)
 }
 
 private fun hostOf(page: String) = page.substringAfter("://").substringBefore('/').substringBefore(':')

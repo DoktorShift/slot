@@ -1,12 +1,8 @@
 package dev.slot.ui
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.layout.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -21,12 +17,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.autofill.ContentType
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.vitorpamplona.crypto.random.RandomInstance
 import dev.slot.core.io.readAll
 import dev.slot.core.model.Access
@@ -86,7 +78,7 @@ fun RecoverySaver(anew: Boolean = false, onSaved: () -> Unit) {
     val ready = looked && when {
         !first -> true
         own -> password.length >= RecoveryFile.MIN_PASSWORD && password == repeat && !simple
-        else -> last.trim().lowercase() == offered.takeLast(4)
+        else -> last == offered.takeLast(4)
     }
 
     fun save() {
@@ -109,18 +101,19 @@ fun RecoverySaver(anew: Boolean = false, onSaved: () -> Unit) {
         }
     }
     val title = s(if (anew) Res.string.password_new else Res.string.step_recovery_title)
-    Page(width = 600.dp, barTitle = title, action = { Actions { Primary(s(Res.string.recovery_save), ::save, enabled = ready, busy = busy, icon = Icons.Save) } }) {
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) { Title(title); Lead(s(if (anew) Res.string.password_new_body else Res.string.step_recovery_body)) }
+    Page(width = 640.dp, barTitle = title, action = { Actions { Primary(s(Res.string.recovery_save), ::save, enabled = ready, busy = busy, icon = Icons.Save) } }) {
+        Opening(title, s(if (anew) Res.string.password_new_body else Res.string.step_recovery_body)) { Chest(open = !ready, if (LocalCompact.current) 116.dp else 168.dp) }
         if (refused) ProjectFolder()
         if (!looked) return@Page
         if (!first) Fact(Icons.Key, s(Res.string.recovery_same_password))
         else if (!own) {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(s(Res.string.recovery_yours), style = MaterialTheme.typography.titleSmall)
-                PasswordCard(offered)
-                Note(s(Res.string.recovery_write))
+            PasswordTag(offered, s(Res.string.recovery_yours), mark = true)
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                val wrong = last.length == 4 && !ready
+                Text(s(Res.string.recovery_last), style = MaterialTheme.typography.titleMedium)
+                LastFour(last, offered.takeLast(4), s(Res.string.recovery_last), { last = it }, ::save)
+                Note(s(if (ready) Res.string.recovery_last_right else if (wrong) Res.string.recovery_last_wrong else Res.string.recovery_write), color = if (ready) LocalExtra.current.good else if (wrong) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            Field(last, { last = it.take(8) }, s(Res.string.recovery_last), last = true, onDone = ::save, caps = KeyboardCapitalization.None, error = if (last.trim().length >= 4 && !ready) s(Res.string.recovery_last_wrong) else null)
             Quiet(s(Res.string.recovery_own), { own = true }, Flush)
         } else {
             Field(password, { password = it }, s(Res.string.recovery_password), hint = s(Res.string.recovery_password_hint), secret = true, fill = ContentType.NewPassword, error = if (simple) s(Res.string.recovery_simple) else null)
@@ -133,22 +126,10 @@ fun RecoverySaver(anew: Boolean = false, onSaved: () -> Unit) {
 @Composable
 private fun mismatch(password: String, repeat: String) = if (repeat.isNotEmpty() && repeat != password && repeat.length >= password.length) s(Res.string.recovery_mismatch) else null
 
-/** A password as people copy it by hand: letters that can't be mixed up, all of the same width. */
-@Composable
-private fun PasswordCard(password: String) {
-    val ui = LocalUi.current
-    Card(Modifier.fillMaxWidth(), padding = 18.dp) {
-        Column(Modifier.padding(top = 4.dp), Arrangement.spacedBy(2.dp)) {
-            SelectionContainer { Text(password, style = MaterialTheme.typography.titleLarge.copy(fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Medium, fontSize = 20.sp)) }
-            Quiet(s(Res.string.copy), { ui.copy(password, secret = true) }, Flush)
-        }
-    }
-}
-
 @Composable
 private fun ProjectFolder() = Banner(Tone.Warn, s(Res.string.project_title), s(Res.string.project_body))
 
-/** The second half of being safe: a copy that is still there when this device isn't. */
+/** The second half of being safe: a copy that is still there when this device isn't. The two places are the buttons. */
 @Composable
 fun CopySaver(state: SlotState, onLater: (() -> Unit)? = null, onDone: () -> Unit) {
     val ui = LocalUi.current
@@ -156,10 +137,15 @@ fun CopySaver(state: SlotState, onLater: (() -> Unit)? = null, onDone: () -> Uni
     var busy by remember { mutableStateOf(false) }
     var still by remember { mutableStateOf(false) }
     var refused by remember { mutableStateOf(false) }
+    var chosen by remember { mutableStateOf<Spot?>(null) }
     // A browser puts every file into the same folder, so there the person moves it.
     val moves = ui.slot.platform.name == "web"
+    val cloud by produceState<String?>(null) { value = ui.host.near(Spot.Cloud) }
+    val stick by produceState<String?>(null, chosen) { value = ui.host.near(Spot.Stick) }
     fun mine() { ui.run { ui.slot.recoveryCopied(); ui.say(Res.string.copy_done); onDone() } }
-    fun save() {
+    fun save(to: Spot) {
+        chosen = to
+        if (moves) return
         val word = known ?: return ui.nav.go(Route.SaveRecovery())
         if (busy) return
         busy = true
@@ -167,7 +153,7 @@ fun CopySaver(state: SlotState, onLater: (() -> Unit)? = null, onDone: () -> Uni
         ui.run {
             try {
                 val bytes = withContext(Dispatchers.Default) { ui.slot.recoveryFile(word) }
-                val kept = ui.host.keep(FILE, bytes) ?: return@run
+                val kept = ui.host.keep(FILE, bytes, to) ?: return@run
                 when {
                     kept.spot == Spot.Project -> refused = true
                     // From now on slot looks after the copy that outlives this device.
@@ -177,28 +163,30 @@ fun CopySaver(state: SlotState, onLater: (() -> Unit)? = null, onDone: () -> Uni
                 }
             } finally {
                 busy = false
+                chosen = null
             }
         }
     }
-    Page(width = 600.dp, barTitle = s(Res.string.copy_title), action = {
+    Page(width = 640.dp, barTitle = s(Res.string.copy_title), action = {
         Actions {
-            if (!moves) Primary(s(Res.string.copy_save), ::save, enabled = looked, busy = busy, icon = Icons.Save) else Primary(s(Res.string.copy_moved), ::mine)
-            if (!moves) Secondary(s(Res.string.copy_mine), ::mine)
+            if (moves) Primary(s(Res.string.copy_moved), ::mine, enabled = chosen != null) else Secondary(s(Res.string.copy_mine), ::mine)
             onLater?.let { Quiet(s(Res.string.copy_later), it) }
         }
     }) {
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) { Title(s(Res.string.copy_title)); Lead(s(if (moves) Res.string.copy_body_web else if (state.recovery.spot == Spot.Loose) Res.string.copy_body_loose else Res.string.copy_body)) }
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) { Title(s(Res.string.copy_title), large = !LocalCompact.current); Lead(s(if (moves) Res.string.copy_body_web else if (state.recovery.spot == Spot.Loose) Res.string.copy_body_loose else Res.string.copy_body)) }
         if (refused) ProjectFolder()
         if (still) Banner(Tone.Warn, s(Res.string.copy_still), s(Res.string.copy_still_body))
-        Group {
-            Cell { Fact(Icons.Cloud, s(Res.string.copy_cloud), Tone.Good) }
-            Cell { Fact(Icons.Save, s(Res.string.copy_stick), Tone.Good) }
-            Cell { Fact(Icons.Close, s(Res.string.copy_never), Tone.Warn) }
+        val c = MaterialTheme.colorScheme
+        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Max), Arrangement.spacedBy(if (LocalCompact.current) 10.dp else 16.dp)) {
+            Place(Res.drawable.safe_cloud, s(Res.string.copy_cloud), cloud ?: s(Res.string.copy_cloud_note), c.primaryContainer, chosen == Spot.Cloud, Modifier.weight(1f).fillMaxHeight(), looked) { save(Spot.Cloud) }
+            Place(Res.drawable.safe_stick, s(Res.string.copy_stick), stick ?: s(Res.string.copy_stick_note), c.tertiaryContainer, chosen == Spot.Stick, Modifier.weight(1f).fillMaxHeight(), looked) { save(Spot.Stick) }
         }
+        if (moves && chosen != null) Text(s(if (chosen == Spot.Cloud) Res.string.copy_move_cloud else Res.string.copy_move_stick, FILE), style = MaterialTheme.typography.titleMedium)
+        Note(s(Res.string.copy_never))
     }
 }
 
-/** Everything about being prepared, on one page and in plain words. */
+/** Everything about being prepared, on one page: how things stand, the three things that count, and the questions people really have. */
 @Composable
 fun SafetyScreen(state: SlotState) {
     val ui = LocalUi.current
@@ -207,36 +195,46 @@ fun SafetyScreen(state: SlotState) {
     val (_, known) = rememberPassword()
     var showing by remember { mutableStateOf(false) }
     fun date(at: Long) = formatDate(at, host.locale())
-    Page(width = 660.dp, barTitle = s(Res.string.safety)) {
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) { Title(s(Res.string.safety)); Lead(s(Res.string.safety_body)) }
-        if (r.safety == Safety.Nothing) Banner(Tone.Neutral, null, s(Res.string.safety_nothing))
-        else Group {
-            val (text, tone) = safetyText(r)
-            Entry(s(Res.string.recovery), icon = Icons.Save, note = { Status(if (r.savedAt != null && r.current) s(Res.string.safety_file, date(r.savedAt!!), s(spotText(r.spot))) else text, if (r.savedAt != null && r.current) Tone.Good else tone) }, onClick = { ui.nav.go(Route.SaveRecovery()) })
-            if (r.savedAt != null && r.current) {
-                val safe = r.safety == Safety.Safe
-                Entry(s(Res.string.safety_copy), icon = Icons.Cloud, note = { Status(s(if (r.spot.outside) Res.string.safety_copy_same else if (safe) Res.string.safety_copy_yes else Res.string.safety_copy_no), if (safe) Tone.Good else Tone.Warn) }, onClick = { ui.nav.go(Route.CopyRecovery) })
-                Entry(s(Res.string.safety_try), icon = Icons.Check, note = { Status(r.triedAt?.let { s(Res.string.safety_tried, date(it)) } ?: s(Res.string.safety_untried), if (r.triedAt != null) Tone.Good else Tone.Neutral) }, onClick = { ui.nav.go(Route.TryRecovery) })
+    val saved = r.savedAt != null && r.current
+    val copied = saved && r.safety == Safety.Safe
+    val save = { ui.nav.go(Route.SaveRecovery()) }
+    val copy = { ui.nav.go(Route.CopyRecovery) }
+    val trial = { ui.nav.go(Route.TryRecovery) }
+    Page(width = 740.dp, barTitle = s(Res.string.safety)) {
+        when (r.safety) {
+            Safety.Nothing -> Watch(s(Res.string.safety_none), s(Res.string.safety_nothing), asleep = true) { Bright(s(Res.string.open_recovery), ui::openRecovery) }
+            Safety.Unsaved -> Watch(s(Res.string.watch_unsaved), s(Res.string.recovery_nudge_body), asleep = false) { Bright(s(Res.string.recovery_save), save) }
+            Safety.Outdated -> Watch(s(Res.string.watch_outdated), s(Res.string.watch_outdated_body), asleep = false) { Bright(s(Res.string.recovery_save), save) }
+            Safety.OnlyHere -> Watch(s(Res.string.watch_here), s(Res.string.copy_nudge_body), asleep = false) { Bright(s(Res.string.copy_nudge_action), copy) }
+            Safety.Safe -> Watch(s(Res.string.safety_good), s(if (r.triedAt == null) Res.string.watch_safe_untried else Res.string.watch_safe), asleep = true) { if (r.triedAt == null) Bright(s(Res.string.safety_try), trial) }
+        }
+        if (r.safety != Safety.Nothing) {
+            OnTheRope(listOf(
+                Belonging(s(Res.string.recovery), if (saved) date(r.savedAt!!) else s(if (r.savedAt == null) Res.string.recovery_none else Res.string.recovery_outdated), saved, save) { HungChest(it) },
+                Belonging(s(Res.string.safety_copy), s(if (!copied) Res.string.safety_copy_no else if (r.spot == Spot.Cloud) Res.string.spot_cloud else if (r.spot == Spot.Stick) Res.string.spot_stick else Res.string.safety_copy_yes), copied, if (saved) copy else save) {
+                    Keepsake(if (copied && r.spot == Spot.Stick) Res.drawable.safe_stick else Res.drawable.safe_cloud, 80.dp, it)
+                },
+                Belonging(s(Res.string.safety_tested), r.triedAt?.let(::date) ?: s(Res.string.safety_untried), r.triedAt != null, if (saved) trial else save) { Keepsake(Res.drawable.safe_key, 94.dp, it) },
+            ))
+            if (known != null || saved && r.place != null) Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                if (saved && r.place != null) Note(s(Res.string.safety_renews))
+                if (known != null) Quiet(s(Res.string.safety_password), { showing = true }, Flush)
             }
-            if (known != null) Entry(s(Res.string.safety_password), s(Res.string.safety_password_note), Icons.Key, onClick = { showing = true })
         }
-        if (r.place != null) Note(s(Res.string.safety_renews))
-        Group(title = s(Res.string.safety_why)) {
-            Cell { Fact(Icons.Seal, s(Res.string.safety_seal)) }
-            Cell { Fact(Icons.Phone, s(Res.string.safety_lost)) }
-            Cell { Fact(Icons.Alert, s(Res.string.safety_gone), Tone.Warn) }
+        Column(Modifier.padding(top = 4.dp)) {
+            Line()
+            Question(s(Res.string.ask_broken), s(Res.string.safety_lost))
+            Question(s(Res.string.ask_gone), s(Res.string.safety_gone))
+            Question(s(Res.string.ask_who), s(Res.string.safety_nobody) + " " + s(Res.string.safety_ai))
+            if (r.safety != Safety.Nothing) Question(s(Res.string.ask_forgot), s(Res.string.ask_forgot_answer))
+            state.profiles.filter { it.access !is Access.OnDevice }.map { it.name.ifBlank { s(Res.string.unnamed) } }.takeIf { it.isNotEmpty() }?.joinToString(", ")?.let { Question(s(Res.string.ask_signer, it), s(Res.string.safety_signer, it)) }
+            if (ui.slot.platform.name == "web") Question(s(Res.string.ask_web), s(Res.string.safety_web))
         }
-        Group(title = s(Res.string.safety_yours)) {
-            Cell { Fact(Icons.Person, s(Res.string.safety_nobody)) }
-            Cell { Fact(Icons.Close, s(Res.string.safety_ai)) }
-            state.profiles.filter { it.access !is Access.OnDevice }.map { it.name.ifBlank { s(Res.string.unnamed) } }.takeIf { it.isNotEmpty() }?.let { Cell { Fact(Icons.Link, s(Res.string.safety_signer, it.joinToString(", "))) } }
-            if (ui.slot.platform.name == "web") Cell { Fact(Icons.Alert, s(Res.string.safety_web), Tone.Warn) }
-        }
-        Quiet(s(Res.string.open_recovery), ui::openRecovery, Flush)
+        if (r.safety != Safety.Nothing) Quiet(s(Res.string.open_recovery), ui::openRecovery, Flush)
     }
     if (showing && known != null) Dialog(s(Res.string.safety_password), { showing = false }) {
-        Lead(s(Res.string.safety_password_body))
-        PasswordCard(known)
+        PasswordTag(known, s(Res.string.recovery_yours), mark = false, inWindow = true)
+        Note(s(Res.string.safety_password_body))
         Quiet(s(Res.string.password_new), { showing = false; ui.nav.go(Route.SaveRecovery(anew = true)) }, Flush)
     }
 }
@@ -251,13 +249,6 @@ fun safetyText(r: Recovery): Pair<String, Tone> = when (r.safety) {
     Safety.Safe -> s(Res.string.safety_good) to Tone.Good
 }
 
-private fun spotText(spot: Spot) = when (spot) {
-    Spot.Loose -> Res.string.spot_loose
-    Spot.Cloud -> Res.string.spot_cloud
-    Spot.Stick -> Res.string.spot_stick
-    else -> Res.string.spot_device
-}
-
 /** One reminder at a time, the most important first, and only when there is something to lose. */
 @Composable
 fun SafetyReminder(state: SlotState) {
@@ -265,12 +256,12 @@ fun SafetyReminder(state: SlotState) {
     val r = state.recovery
     if (ui.renewing(r) || state.apps.none { it.isPublished }) return
     val now = ui.slot.platform.now()
-    @Composable fun later(days: Int) = Quiet(s(Res.string.copy_later), { ui.run { ui.slot.quietRecovery(days) } })
+    @Composable fun later(days: Int) = Dim(s(Res.string.copy_later)) { ui.run { ui.slot.quietRecovery(days) } }
     when {
-        r.safety == Safety.Unsaved || r.safety == Safety.Outdated -> Banner(Tone.Warn, s(Res.string.recovery_nudge_title), s(Res.string.recovery_nudge_body)) { Secondary(s(Res.string.recovery_save), { ui.nav.go(Route.SaveRecovery()) }) }
+        r.safety == Safety.Unsaved || r.safety == Safety.Outdated -> Watch(s(if (r.savedAt == null) Res.string.watch_unsaved else Res.string.watch_outdated), s(if (r.savedAt == null) Res.string.recovery_nudge_body else Res.string.watch_outdated_body), asleep = false) { Bright(s(Res.string.recovery_save)) { ui.nav.go(Route.SaveRecovery()) } }
         now < r.quietUntil -> {}
-        r.safety == Safety.OnlyHere -> Banner(Tone.Warn, s(Res.string.copy_nudge_title), s(Res.string.copy_nudge_body)) { Secondary(s(Res.string.copy_nudge_action), { ui.nav.go(Route.CopyRecovery) }); later(7) }
-        r.tryDue(now) -> Banner(Tone.Neutral, s(Res.string.try_nudge_title), s(Res.string.try_nudge_body)) { Secondary(s(Res.string.safety_try), { ui.nav.go(Route.TryRecovery) }); later(14) }
+        r.safety == Safety.OnlyHere -> Watch(s(Res.string.watch_here), s(Res.string.copy_nudge_body), asleep = false) { Bright(s(Res.string.copy_nudge_action)) { ui.nav.go(Route.CopyRecovery) }; later(7) }
+        r.tryDue(now) -> Watch(s(Res.string.try_nudge_title), s(Res.string.try_nudge_body), asleep = false) { Bright(s(Res.string.safety_try)) { ui.nav.go(Route.TryRecovery) }; later(14) }
     }
 }
 
@@ -297,7 +288,7 @@ fun TryScreen() {
     val t = trial
     val lacks = t?.missing.orEmpty()
     Page(width = 560.dp, barTitle = s(Res.string.safety_try), action = {
-        Actions {
+        Actions(centered = true) {
             when {
                 lacks.isNotEmpty() -> Primary(s(Res.string.recovery_save), { ui.nav.swap(Route.SaveRecovery()) }, icon = Icons.Save)
                 t != null -> Primary(s(Res.string.done), { ui.nav.back() })
@@ -306,20 +297,23 @@ fun TryScreen() {
             }
         }
     }) {
-        if (t == null) {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) { Title(s(Res.string.safety_try)); Lead(s(Res.string.try_body)) }
-            file?.let { f ->
-                Text(f.name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.MiddleEllipsis)
+        // Only apps whose key slot has. One that was sealed elsewhere doesn't come back with this file, so it mustn't look that way.
+        val apps = ui.slot.state.value.apps.filter { it.sealId != null && !it.removed }
+        Treasure(apps, lacks.toSet(), open = t != null)
+        val (title, text) = when {
+            t == null -> s(Res.string.safety_try) to s(Res.string.try_body)
+            lacks.isNotEmpty() -> s(Res.string.try_old_title) to s(Res.string.try_old_body, lacks.joinToString(", "))
+            else -> s(Res.string.try_good_title) to s(Res.string.try_good_body)
+        }
+        Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp), Alignment.CenterHorizontally) {
+            Title(title, large = !LocalCompact.current, align = TextAlign.Center)
+            Lead(text, Modifier.widthIn(max = 420.dp), align = TextAlign.Center)
+            t?.profiles?.takeIf { it.isNotEmpty() }?.let { Note(s(Res.string.try_profiles, it.joinToString(", ")), align = TextAlign.Center) }
+        }
+        if (t == null) file?.let { f ->
+            Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                Text(f.name, Modifier.fillMaxWidth(), style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.MiddleEllipsis, textAlign = TextAlign.Center)
                 Field(password, { password = it; error = null }, s(Res.string.key_password), secret = true, last = true, onDone = ::open, error = error?.let { s(it) })
-            }
-        } else if (lacks.isNotEmpty()) {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) { Title(s(Res.string.try_old_title)); Lead(s(Res.string.try_old_body, lacks.joinToString(", "))) }
-        } else {
-            Sloth(Res.drawable.sloth_proud, 176.dp)
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) { Title(s(Res.string.try_good_title)); Lead(s(Res.string.try_good_body)) }
-            Group {
-                if (t.apps.isNotEmpty()) Cell { Fact(Icons.Apps, t.apps.joinToString(", "), Tone.Good) }
-                if (t.profiles.isNotEmpty()) Cell { Fact(Icons.People, t.profiles.joinToString(", "), Tone.Good) }
             }
         }
     }
@@ -338,10 +332,9 @@ private fun problemText(e: RecoveryProblem) = when (e.kind) {
 @Composable
 fun KeyLeaves(title: String, body: String, onClose: () -> Unit, onGo: () -> Unit) {
     val ui = LocalUi.current
-    Dialog(title, onClose, s(Res.string.key_leaves_go), onGo, danger = true) {
+    Dialog(title, onClose, s(Res.string.key_leaves_go), onGo, danger = true, safe = s(Res.string.key_leaves_file), onSafe = { onClose(); ui.nav.go(Route.Safety) }, peek = true) {
         Lead(body)
-        Column { Fact(Icons.Alert, s(Res.string.key_leaves_who), Tone.Warn); Fact(Icons.Code, s(Res.string.safety_ai), Tone.Warn) }
-        Quiet(s(Res.string.key_leaves_file), { onClose(); ui.nav.go(Route.Safety) }, Flush)
+        Text(s(Res.string.key_leaves_who) + " " + s(Res.string.safety_ai), style = MaterialTheme.typography.bodyMedium)
     }
 }
 

@@ -53,9 +53,10 @@ class DesktopHost(private val window: Frame) : Host {
     }
 
     /** The place the person chose, with the right ending. */
-    private suspend fun target(name: String): File? {
+    private suspend fun target(name: String, from: File? = null): File? {
         val file = dialog {
             val d = FileDialog(window, "slot", FileDialog.SAVE)
+            from?.let { d.directory = it.path }
             d.file = name
             d.isVisible = true
             d.file?.let { File(d.directory, it) }
@@ -78,8 +79,10 @@ class DesktopHost(private val window: Frame) : Host {
 
     override suspend fun save(name: String, bytes: ByteArray): Boolean = target(name)?.let { write(it, bytes) } ?: false
 
-    override suspend fun keep(name: String, bytes: ByteArray): Kept? {
-        val file = target(name) ?: return null
+    override suspend fun near(spot: Spot): String? = withContext(Dispatchers.IO) { Places.near(spot)?.second }
+
+    override suspend fun keep(name: String, bytes: ByteArray, near: Spot): Kept? {
+        val file = target(name, withContext(Dispatchers.IO) { Places.near(near)?.first }) ?: return null
         val spot = withContext(Dispatchers.IO) { Places.spotOf(file) }
         if (spot == Spot.Project) return Kept(spot)
         check(write(file, bytes)) { "the saved file differs" }

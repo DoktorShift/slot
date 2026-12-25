@@ -454,7 +454,7 @@ fun SlotApp.icon() = listing.icon
  * taken back ([danger]) is a window everywhere, because that is where people stop and read.
  */
 @Composable
-fun Dialog(title: String, onClose: () -> Unit, action: String? = null, onAction: () -> Unit = {}, enabled: Boolean = true, busy: Boolean = false, danger: Boolean = false, safe: String? = null, content: @Composable ColumnScope.() -> Unit) {
+fun Dialog(title: String, onClose: () -> Unit, action: String? = null, onAction: () -> Unit = {}, enabled: Boolean = true, busy: Boolean = false, danger: Boolean = false, safe: String? = null, onSafe: () -> Unit = onClose, peek: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
     if (LocalCompact.current && !danger) {
         val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
         ModalBottomSheet(onClose, sheetState = sheet, containerColor = MaterialTheme.colorScheme.surface, contentColor = MaterialTheme.colorScheme.onSurface) {
@@ -472,12 +472,13 @@ fun Dialog(title: String, onClose: () -> Unit, action: String? = null, onAction:
             }
         }
     } else ModalWindow(onDismissRequest = onClose, properties = DialogProperties()) {
-        Surface(Modifier.widthIn(max = 480.dp).fillMaxWidth(), shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surface) {
-            Column(Modifier.verticalScroll(rememberScrollState()).padding(26.dp), Arrangement.spacedBy(18.dp)) {
+        Box(contentAlignment = Alignment.TopCenter) {
+        Surface(Modifier.padding(top = if (peek) PEEK * PEEK_EDGE else 0.dp).widthIn(max = 480.dp).fillMaxWidth(), shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surface) {
+            Column(Modifier.verticalScroll(rememberScrollState()).padding(26.dp).padding(top = if (peek) 8.dp else 0.dp), Arrangement.spacedBy(18.dp)) {
                 Title(title)
                 content()
                 FlowRow(Modifier.fillMaxWidth().padding(top = 4.dp), Arrangement.spacedBy(8.dp, Alignment.End), itemVerticalAlignment = Alignment.CenterVertically) {
-                    if (safe != null && action != null) { Quiet(action, onAction, enabled = enabled, danger = danger); Primary(safe, onClose) }
+                    if (safe != null && action != null) { Quiet(action, onAction, enabled = enabled, danger = danger); Primary(safe, onSafe) }
                     else {
                         Quiet(s(if (action == null) Res.string.close else Res.string.cancel), onClose)
                         if (action != null) Primary(action, onAction, enabled = enabled, busy = busy, danger = danger)
@@ -485,5 +486,11 @@ fun Dialog(title: String, onClose: () -> Unit, action: String? = null, onAction:
                 }
             }
         }
+        if (peek) Sloth(Res.drawable.safe_peek, PEEK)
+        }
     }
 }
+
+/** The sloth holds on to a window's upper edge and reads along. The edge crosses its picture at this share of the height. */
+private val PEEK = 118.dp
+private const val PEEK_EDGE = 0.776f

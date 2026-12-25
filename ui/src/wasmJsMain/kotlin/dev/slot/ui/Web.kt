@@ -104,7 +104,7 @@ class WebHost(override val version: String) : Host {
 
     override suspend fun save(name: String, bytes: ByteArray): Boolean { download(name, bytes.toInt8Array()); return true }
     /** Browsers put it into the downloads and don't say more. */
-    override suspend fun keep(name: String, bytes: ByteArray) = Kept(Spot.Loose).also { save(name, bytes) }
+    override suspend fun keep(name: String, bytes: ByteArray, near: Spot) = Kept(Spot.Loose).also { save(name, bytes) }
     override fun open(url: String): Boolean {
         if (!url.startsWith("https://") && !url.startsWith("nostrconnect:") && !url.startsWith("http://localhost")) return false
         openTab(url)

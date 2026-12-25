@@ -3,6 +3,7 @@ package dev.slot.desktop
 import dev.slot.core.model.Spot
 import dev.slot.ui.STRANGE_PIXELS
 import dev.slot.ui.decodePicture
+import dev.slot.ui.nextLast
 import java.awt.image.BufferedImage
 import java.io.ByteArrayOutputStream
 import java.io.DataOutputStream
@@ -71,5 +72,26 @@ class PlacesTest {
         part("IDAT", ByteArrayOutputStream().also { b -> DeflaterOutputStream(b, Deflater(9)).use { d -> repeat(h) { d.write(row) } } }.toByteArray())
         part("IEND", ByteArray(0))
         return out.toByteArray()
+    }
+
+    @Test
+    fun `the save dialog starts at the place that was chosen`() {
+        assertNull(Places.near(Spot.Cloud, home), "nothing to offer without a cloud folder")
+        val dropbox = File(home, "Dropbox").apply { mkdirs() }
+        assertEquals(dropbox to "Dropbox", Places.near(Spot.Cloud, home))
+        val drive = File(home, "Library/CloudStorage/GoogleDrive-somebody@example.org").apply { mkdirs() }
+        assertEquals(drive to "Google Drive", Places.near(Spot.Cloud, home), "the account's address stays off the screen")
+        val icloud = File(home, "Library/Mobile Documents/com~apple~CloudDocs").apply { mkdirs() }
+        assertEquals(icloud to "iCloud Drive", Places.near(Spot.Cloud, home))
+        assertNull(Places.near(Spot.Unknown, home))
+    }
+
+    @Test
+    fun `the last four letters forgive typing mistakes`() {
+        assertEquals("a", nextLast("", "A", "ab3d"))
+        assertEquals("ab3d", nextLast("", "wxyz-2345-6789-kmnp-ab3d", "ab3d"), "the whole password pasted")
+        assertEquals("ab3", nextLast("ab3x", "ab3", "ab3d"), "taken back")
+        assertEquals("a", nextLast("ab3x", "ab3xa", "ab3d"), "a letter after a mistake begins again")
+        assertEquals("ab3d", nextLast("ab3d", "ab3dq", "ab3d"), "what is right stays")
     }
 }

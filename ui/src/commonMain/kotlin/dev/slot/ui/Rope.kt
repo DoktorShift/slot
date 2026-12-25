@@ -71,9 +71,14 @@ private fun DrawScope.rope(from: Float, to: Float, top: Float, sag: Float, color
 }
 
 @Composable
-fun RopeLine(modifier: Modifier = Modifier, sag: Dp = 0.dp) {
+fun RopeLine(modifier: Modifier = Modifier, sag: Dp = 0.dp, pegs: Boolean = false) {
     val x = LocalExtra.current
-    Canvas(modifier) { rope(-0.01f, 1.01f, 5.dp.toPx(), sag.toPx(), x.rope, x.ropeShade, 5.dp.toPx()) }
+    Canvas(modifier) {
+        val top = (if (pegs) 6.dp else 5.dp).toPx()
+        val end = if (pegs) 7.dp.toPx() / size.width else -0.01f
+        rope(end, 1 - end, top, sag.toPx(), x.rope, x.ropeShade, 5.dp.toPx())
+        if (pegs) for (t in listOf(end, 1 - end)) { drawCircle(x.ropeShade, 6.dp.toPx(), Offset(t * size.width, top)); drawCircle(x.rope, 3.dp.toPx(), Offset(t * size.width, top)) }
+    }
 }
 
 /** What a tag on the line stands for. The live version is the one in full colour. */

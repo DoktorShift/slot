@@ -25,9 +25,12 @@ interface Host {
 
     /**
      * Like [save], for a file that holds secrets: says where it went, or null when the person cancelled. A project folder is refused with
-     * [Spot.Project] before anything is written, because what lies there ends up in public sooner or later.
+     * [Spot.Project] before anything is written, because what lies there ends up in public sooner or later. [near] is where to begin looking.
      */
-    suspend fun keep(name: String, bytes: ByteArray): Kept? = if (save(name, bytes)) Kept(Spot.Unknown) else null
+    suspend fun keep(name: String, bytes: ByteArray, near: Spot = Spot.Unknown): Kept? = if (save(name, bytes)) Kept(Spot.Unknown) else null
+
+    /** What a person would call the place of this kind that is at hand, such as "iCloud Drive". [keep] starts there. */
+    suspend fun near(spot: Spot): String? = null
 
     /** What a kept file holds now. Null when it isn't there or slot may no longer look. */
     suspend fun kept(place: String): ByteArray? = null

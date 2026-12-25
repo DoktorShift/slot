@@ -153,7 +153,7 @@ private class AndroidHost(private val window: MainActivity) : Host {
         check(resolver.openInputStream(uri)!!.use { it.readBytes() }.contentEquals(bytes)) { "the saved file differs" }
     }
 
-    override suspend fun keep(name: String, bytes: ByteArray): Kept? {
+    override suspend fun keep(name: String, bytes: ByteArray, near: Spot): Kept? {
         val uri = target(name) ?: return null
         write(uri, bytes)
         // Not every folder lets slot come back later. Where it does, slot keeps the file current by itself.

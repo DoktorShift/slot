@@ -8,9 +8,9 @@ One encrypted file holds every key slot made: app seals and profiles. The format
 
 | Risk | What slot does |
 | --- | --- |
-| The password is weak or forgotten | slot suggests one of about 98 bits and asks for its last four characters, so it has been written down. A password of one's own must be long and not a common one. Dashes, spaces and capitals don't matter when it's typed later |
+| The password is weak or forgotten | slot suggests one of about 98 bits and asks for its last four characters, so it has been written down. The chest closes when they are right. A password of one's own must be long and not a common one. Dashes, spaces and capitals don't matter when it's typed later |
 | The file is broken | It is opened once before it is handed out (`Slot.recoveryFile`) |
-| It gets tidied up, or is lost with the device | slot looks at where it went (`Host.keep`, `Places`) and asks for a copy in the cloud or on a stick. Without one, the page says "Only on this device so far" |
+| It gets tidied up, or is lost with the device | slot looks at where it went (`Host.keep`, `Places`) and asks for a copy in the cloud or on a stick. On a computer the save dialog opens right there (`Places.near`). Without a copy, the sloth stays awake |
 | It lands in public | A project folder is refused before anything is written |
 | It is out of date | A new key is added to the file where it lies (`Slot.renewRecovery`). slot only replaces a file that opens with the known password, and keeps every key that was in it. When that isn't possible, it asks |
 | It doesn't work when it's needed | "Try your recovery file" opens it as on a new device and names what is missing. slot suggests it after a month, then every six months |
@@ -26,10 +26,10 @@ Taking a single key out is possible, one step further away, with a word about wh
 
 `Destination` reads a link the way a browser does and says which part of the address somebody owns.
 
-- **With a pointer:** a card beside the link shows the site and the whole address. An address that is written out opens on a click.
+- **With a pointer:** a paper tag hangs from the link and shows the site and the whole address. An address that is written out opens on a click.
 - **With a finger:** there is no way to look first, so a sheet shows the same and asks.
 - **Words that hide the address** always ask, on every device.
-- **A doubt** makes it a warning: words that name another site, a site that poses as Zapstore, unusual letters, a bare number, a download.
+- **A doubt** makes it a warning that sets what the words say above the place they lead to. "Don't open" is the big button: words that name another site, a site that poses as Zapstore, unusual letters, a bare number, a download.
 - Zapstore's own pages open at once.
 
 slot doesn't fetch a page's title or picture for the card. That would tell the stranger's server who is looking, and a page can claim to be anything.
@@ -45,3 +45,13 @@ Zapstore limits files that are uploaded to Zapstore. A commenter's picture can l
 - At most three are fetched at a time, and faces are kept small in memory.
 
 The server that holds the picture sees the address of the device, as in every app that shows such pictures.
+
+## How it looks
+
+Keys are hard to picture, so slot shows them as things (`ui/Keepsakes`):
+
+- **The violet chest** is the recovery file, the **brass key** its password. The lid closes when a password is written down, and opens when a file is tried out.
+- **On the rope** hangs what belongs together: file, second copy, trial. What is missing is pale.
+- **The sloth** keeps watch over the chest and sleeps once everything is safe. It also looks over the edge of a warning. It appears nowhere else on these pages.
+
+The pictures come from `tools/blender/safety_scenes.py` and are packed by `tools/blender/pack_safety_media.py`. With less motion set in the system, nothing swings or opens; the pictures just change.
