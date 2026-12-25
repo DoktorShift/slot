@@ -21,15 +21,19 @@ import androidx.compose.ui.input.key.*
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import dev.slot.core.model.Settings
+import dev.slot.core.model.Profile
 import dev.slot.core.model.SlotApp
+import dev.slot.core.model.SlotState
 import dev.slot.core.platform.PickedFile
 import dev.slot.core.publish.Slot
 import dev.slot.ui.res.*
@@ -64,7 +68,7 @@ fun SlotWindow(slot: Slot, host: Host, opened: Flow<PickedFile> = emptyFlow(), s
                     }
                 },
             ) {
-                if (loaded) Shell(ui, state.apps, state.settings)
+                if (loaded) Shell(ui, state)
                 Approval(slot, ui)
                 Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).padding(16.dp), Alignment.TopCenter) { ApprovalPill(ui) }
                 AnimatedVisibility(hovering, enter = fadeIn(), exit = fadeOut()) { DropCurtain() }
@@ -92,17 +96,11 @@ private fun Approval(slot: Slot, ui: Ui) {
 @Composable
 private fun Tidings(slot: Slot, host: Host, ui: Ui) {
     LaunchedEffect(slot) {
-        var before = emptyMap<String, Pair<Boolean, Boolean>>()
+        var before = slot.state.value
         slot.state.collect { s ->
-            val now = s.apps.associate { a -> a.id to ((a.job?.finished == true) to (a.job?.trouble?.needsPerson == true)) }
-            for (a in s.apps) {
-                val old = before[a.id] ?: continue
-                val new = now.getValue(a.id)
-                val watching = ui.nav.current == Route.Progress(a.id)
-                if (new.first && !old.first) host.notify(org.jetbrains.compose.resources.getString(Res.string.notify_live, a.name))
-                else if (new.second && !old.second && !watching) host.notify(org.jetbrains.compose.resources.getString(Res.string.notify_attention, a.name))
-            }
-            before = now
+            // Whoever watches an app on its way sees it there.
+            for ((app, words) in news(before, s)) if (app.job?.finished == true || ui.nav.current != Route.Progress(app.id)) host.notify(words)
+            before = s
         }
     }
 }
@@ -121,10 +119,12 @@ val LocalCompact = staticCompositionLocalOf { false }
 private val BAR = 64.dp
 
 @Composable
-private fun Shell(ui: Ui, apps: List<SlotApp>, settings: Settings) = BoxWithConstraints(Modifier.fillMaxSize()) {
+private fun Shell(ui: Ui, state: SlotState) = BoxWithConstraints(Modifier.fillMaxSize()) {
     val place = ui.nav.place
     val route = place.route
-    val first = apps.isEmpty() && ui.slot.state.value.profiles.isEmpty()
+    val apps = state.apps
+    val settings = state.settings
+    val first = apps.isEmpty() && state.profiles.isEmpty()
     val wide = maxWidth >= 900.dp && !first
     val bar = maxWidth < 900.dp && !first
     val compact = maxWidth < 600.dp
@@ -142,7 +142,7 @@ private fun Shell(ui: Ui, apps: List<SlotApp>, settings: Settings) = BoxWithCons
     )
     CompositionLocalProvider(LocalWide provides wide, LocalCompact provides compact) {
         Row(Modifier.fillMaxSize()) {
-            if (wide) Sidebar(ui, apps, route)
+            if (wide) Sidebar(ui, state, route)
             Box(Modifier.weight(1f).fillMaxHeight()) {
                 rememberTransition(seek).AnimatedContent(
                     Modifier.fillMaxSize(), { travel(compact, calm) }, contentKey = { it.id },
@@ -193,7 +193,7 @@ private val LocalBarBelow = staticCompositionLocalOf { 0.dp }
 val LocalWide = staticCompositionLocalOf { false }
 
 @Composable
-private fun Sidebar(ui: Ui, apps: List<SlotApp>, route: Route) {
+private fun Sidebar(ui: Ui, state: SlotState, route: Route) {
     val at = when (route) {
         is Route.App -> route.appId; is Route.Progress -> route.appId; is Route.Setup -> route.appId; is Route.Edit -> route.appId; else -> null
     }
@@ -201,9 +201,9 @@ private fun Sidebar(ui: Ui, apps: List<SlotApp>, route: Route) {
         Spacer(Modifier.height(titleBarHeight()))
         SideItem(route == Route.Home, s(Res.string.your_apps), { ui.nav.root(Route.Home) }) { Icon(Icons.Apps, null, Modifier.size(21.dp)) }
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(vertical = 6.dp), Arrangement.spacedBy(1.dp)) {
-            for (a in apps.filter { !it.removed }) SideItem(at == a.id, a.name, { ui.openApp(a, afresh = true) }, dot = attention(a)) { AppIcon(a.icon(), a.name, a.id, 24.dp) }
+            for (a in state.apps.filter { !it.removed }) SideItem(at == a.id, a.name, { ui.openApp(a, afresh = true) }, dot = attention(a, state.profile(a.profileId))) { AppIcon(a.icon(), a.name, a.id, 24.dp) }
+            SideItem(false, s(Res.string.add_app), ui::addFile) { Icon(Icons.Plus, null, Modifier.size(21.dp)) }
         }
-        SideItem(false, s(Res.string.add_app), ui::addFile) { Icon(Icons.Plus, null, Modifier.size(21.dp)) }
         SideItem(route == Route.Profiles || route is Route.Profile || route is Route.Thanks, s(Res.string.profiles), { ui.nav.root(Route.Profiles) }) { Icon(Icons.People, null, Modifier.size(21.dp)) }
         SideItem(route == Route.Settings, s(Res.string.settings), { ui.nav.root(Route.Settings) }) { Icon(Icons.Settings, null, Modifier.size(21.dp)) }
     }
@@ -224,7 +224,10 @@ private fun SideItem(on: Boolean, text: String, onClick: () -> Unit, dot: Tone? 
 
 /**
  * One scrolling column with a comfortable measure. Its [title] moves into the bar once it has scrolled away; [barTitle] does so for
- * pages that open with something else. [footer] stays in reach at the bottom. [action] does so on a phone and follows the text elsewhere.
+ * pages that open with something else. On the top pages of a phone the title stands in the bar from the start and shrinks there.
+ *
+ * What a page is for always stands in the same place: [footer] at the bottom of a phone, where the thumb is, and at the top right
+ * elsewhere. [action] is at the bottom of a phone too and follows the text elsewhere.
  */
 @Composable
 fun Page(
@@ -241,27 +244,35 @@ fun Page(
     val covered = LocalBarBelow.current
     val typing = compact && WindowInsets.ime.getBottom(density) > 0
     // While typing, the keyboard is all that stands at the bottom, so nothing goes out by a slip of the thumb.
-    val bottom = (footer ?: action?.takeIf { compact })?.takeIf { !typing }
+    val bottom = (footer ?: action)?.takeIf { compact && !typing }
     val moved by remember { derivedStateOf { scroll.value > with(density) { 6.dp.toPx() } } }
     val gone by remember { derivedStateOf { scroll.value > with(density) { 52.dp.toPx() } } }
     LaunchedEffect(ui.nav.again) { if (active && ui.nav.again > 0) scroll.animateScrollTo(0) }
 
     Column(Modifier.fillMaxSize().imePadding().pointerInput(Unit) { detectTapGestures { focus.clearFocus() } }) {
         val top = ui.nav.place.route.isTop && !back
+        val large = title?.takeIf { top && compact }
         val barColor by animateColorAsState(if (moved && compact) MaterialTheme.colorScheme.surfaceContainer else MaterialTheme.colorScheme.surface)
         Row(
-            Modifier.fillMaxWidth().background(barColor).statusBarsPadding().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)).padding(horizontal = 6.dp).heightIn(min = 56.dp),
+            Modifier.fillMaxWidth().background(barColor).statusBarsPadding().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)).padding(horizontal = 6.dp).heightIn(min = if (large != null) 68.dp else 56.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             // With the sidebar in sight, the way back from its own places is already there.
             val listed = LocalWide.current && ui.nav.place.depth <= 1 && (ui.nav.current is Route.App || ui.nav.current is Route.Progress || ui.nav.current is Route.Setup)
-            if (back && !listed) IconButton(ui.nav::back) { Icon(Icons.Back, s(Res.string.back), Modifier.size(22.dp)) } else Spacer(Modifier.width(14.dp))
-            Box(Modifier.weight(1f).padding(horizontal = 6.dp)) {
+            if (back && !listed) IconAction(Icons.Back, s(Res.string.back), onClick = ui.nav::back) else Spacer(Modifier.width(14.dp))
+            if (large != null) Text(
+                large, Modifier.weight(1f).semantics { heading() }.graphicsLayer {
+                    val k = 1f - 0.34f * (scroll.value / 44.dp.toPx()).coerceIn(0f, 1f)
+                    scaleX = k; scaleY = k; transformOrigin = TransformOrigin(0f, 0.5f)
+                }, style = MaterialTheme.typography.headlineLarge, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            ) else Box(Modifier.weight(1f).padding(horizontal = 6.dp)) {
                 androidx.compose.animation.AnimatedVisibility(gone && barTitle != null, enter = fadeIn() + slideInVertically { it / 3 }, exit = fadeOut() + slideOutVertically { it / 3 }) {
                     Text(barTitle.orEmpty(), Modifier.clearAndSetSemantics {}, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
+            if (footer != null && !compact) CompositionLocalProvider(LocalToolbar provides true) { footer() }
             actions()
+            if (!compact) Spacer(Modifier.width(10.dp))
         }
         val body: @Composable () -> Unit = {
             BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -274,7 +285,7 @@ fun Page(
                             .then(if (bottom == null) Modifier.navigationBarsPadding() else Modifier),
                         verticalArrangement = if (centered) Arrangement.spacedBy(24.dp, Alignment.CenterVertically) else Arrangement.spacedBy(24.dp),
                     ) {
-                        title?.let { Title(it) }
+                        if (large == null) title?.let { Title(it) }
                         content()
                         if (action != null && !compact) action()
                     }
@@ -332,9 +343,9 @@ private fun Screen(ui: Ui, r: Route) {
 }
 
 /** The colour of the small mark beside an app, or null when all is quiet. */
-fun attention(a: SlotApp): Tone? = when {
+fun attention(a: SlotApp, p: Profile?): Tone? = when {
     a.job?.trouble?.needsPerson == true -> Tone.Bad
-    a.job?.trouble == dev.slot.core.model.Trouble.NotAdmitted -> Tone.Warn
+    a.atDoor(p) -> if (p?.admission?.askedAt == null) Tone.Warn else Tone.Neutral
     a.job != null -> if (a.job!!.finished) Tone.Good else Tone.Neutral
     a.missing -> Tone.Warn
     a.draft != null -> Tone.Neutral

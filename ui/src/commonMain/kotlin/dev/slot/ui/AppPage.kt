@@ -3,8 +3,6 @@ package dev.slot.ui
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
@@ -38,12 +36,28 @@ fun AppScreen(app: SlotApp, state: SlotState) {
     )
     val compact = LocalCompact.current
     LaunchedEffect(app.id) { ui.slot.refresh(app.id) }
-    Page(width = 720.dp, barTitle = app.name, actions = { if (compact) More(more) }, onRefresh = { ui.slot.refresh(app.id, 0) }) {
+    fun share() = if (ui.host.hasShareSheet) ui.host.share(link) else ui.copy(link, said = Res.string.link_copied)
+    fun edit() = ui.nav.go(Route.Edit(app.id))
+    val sharing = if (ui.host.hasShareSheet) Icons.Share else Icons.Link
+    val main: @Composable () -> Unit = { if (app.draft != null) Primary(s(Res.string.finish_setup), { ui.nav.go(Route.Setup(app.id)) }) else Primary(s(Res.string.new_version), ui::addFile, icon = Icons.File) }
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+    // Where there is room, what is rarely needed stands beside the story of the app and not below it.
+    val side = maxWidth >= 880.dp
+    Page(width = if (side) 1000.dp else 720.dp, barTitle = app.name, onRefresh = { ui.slot.refresh(app.id, 0) }, footer = {
+        if (compact) Actions { main() } else Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (app.isPublished) {
+                More(more)
+                Secondary(s(Res.string.copy_link), ::share, icon = sharing)
+                Secondary(s(Res.string.edit_listing), ::edit, icon = Icons.Pencil)
+            }
+            main()
+        }
+    }) {
         Row(horizontalArrangement = Arrangement.spacedBy(if (compact) 16.dp else 22.dp), verticalAlignment = Alignment.CenterVertically) {
             AppIcon(app.icon(), app.name, app.id, if (compact) 76.dp else 92.dp)
             Column(Modifier.weight(1f), Arrangement.spacedBy(5.dp)) {
                 Title(app.name)
-                val (text, tone) = status(app)
+                val (text, tone) = status(app, profile)
                 Status(s(text), tone)
                 profile?.let {
                     Row(horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -53,6 +67,10 @@ fun AppScreen(app: SlotApp, state: SlotState) {
                 }
             }
         }
+        if (compact && app.isPublished) Shortcuts(listOf(
+            Item(s(if (ui.host.hasShareSheet) Res.string.share else Res.string.short_link), sharing, onClick = ::share), Item(s(Res.string.edit), Icons.Pencil, onClick = ::edit),
+            Item(s(Res.string.short_view), Icons.Open) { ui.host.open(link) }, Item(s(Res.string.short_code), Icons.Code) { code = true },
+        ))
         if (app.missing) Banner(Tone.Warn, s(Res.string.missing_title), s(Res.string.missing_body)) { Secondary(s(Res.string.see_reasons), { ui.host.open(ui.slot.config.bansPage) }) }
         if (ui.slot.renewalDue(app) && profile?.access !is Access.OnDevice) {
             var busy by remember { mutableStateOf(false) }
@@ -64,32 +82,25 @@ fun AppScreen(app: SlotApp, state: SlotState) {
             Secondary(s(Res.string.checked_continue), { ui.nav.go(Route.Edit(app.id)) })
             if (app.before != null) Quiet(s(Res.string.changes_undo), { ui.run { ui.slot.undoListing(app.id) } })
         }
-        if (app.releases.isNotEmpty()) History(app)
-        val main: @Composable () -> Unit = { if (app.draft != null) Primary(s(Res.string.finish_setup), { ui.nav.go(Route.Setup(app.id)) }) else Primary(s(Res.string.new_version), ui::addFile, icon = Icons.File) }
-        fun share() = if (ui.host.hasShareSheet) ui.host.share(link) else ui.copy(link, said = Res.string.link_copied)
-        val sharing = if (ui.host.hasShareSheet) Icons.Share else Icons.Link
-        if (compact) Actions {
-            main()
-            if (app.isPublished) Row(Modifier.height(IntrinsicSize.Min), Arrangement.spacedBy(8.dp)) {
-                Secondary(s(Res.string.edit), { ui.nav.go(Route.Edit(app.id)) }, Modifier.weight(1f).fillMaxHeight(), icon = Icons.Pencil)
-                Secondary(s(if (ui.host.hasShareSheet) Res.string.share else Res.string.copy_link), ::share, Modifier.weight(1f).fillMaxHeight(), icon = sharing)
-            }
-        } else Actions {
-            main()
-            if (app.isPublished) {
-                Secondary(s(Res.string.edit_listing), { ui.nav.go(Route.Edit(app.id)) }, icon = Icons.Pencil)
-                Secondary(s(Res.string.copy_link), ::share, icon = sharing)
-                More(more)
-            }
+        val story: @Composable () -> Unit = {
+            if (app.releases.isNotEmpty()) History(app)
+            if (app.isPublished) Talk(app, profile)
         }
-        if (app.isPublished) Talk(app, profile)
         val invite = app.isPublished && profile != null && profile.lightning.isEmpty() && !state.settings.thanksLater
-        if (invite) ThanksInvite(profile)
-        Group {
-            if (app.isPublished && profile != null && !invite) Entry(s(Res.string.thanks), profile.lightning.ifEmpty { s(Res.string.thanks_none) }, Icons.Heart, onClick = { ui.nav.go(Route.Thanks(profile.id)) })
-            if (app.isPublished) Entry(s(Res.string.google_title), s(googleText(app)), Icons.Phone, onClick = { google = true })
-            Entry(s(Res.string.ownership_title), if (app.sealId == null) s(Res.string.ownership_missing) else app.proofUntil?.let { s(Res.string.ownership_short, formatDate(it, ui.host.locale())) }, Icons.Seal, onClick = { owning = true })
+        val rest: @Composable () -> Unit = {
+            if (invite) ThanksInvite(profile)
+            Group {
+                if (app.isPublished && profile != null && !invite) Entry(s(Res.string.thanks), profile.lightning.ifEmpty { s(Res.string.thanks_none) }, Icons.Heart, onClick = { ui.nav.go(Route.Thanks(profile.id)) })
+                if (app.isPublished) Entry(s(Res.string.google_title), s(googleText(app)), Icons.Phone, onClick = { google = true })
+                Entry(s(Res.string.ownership_title), if (app.sealId == null) s(Res.string.ownership_missing) else app.proofUntil?.let { s(Res.string.ownership_short, formatDate(it, ui.host.locale())) }, Icons.Seal, onClick = { owning = true })
+                if (compact && app.isPublished) Entry(s(Res.string.take_down), icon = Icons.Trash, danger = true, onClick = { removing = true }, trailing = {})
+            }
         }
+        if (side) Row(horizontalArrangement = Arrangement.spacedBy(36.dp)) {
+            Column(Modifier.weight(1f), Arrangement.spacedBy(28.dp)) { story() }
+            Column(Modifier.width(320.dp).padding(top = 8.dp), Arrangement.spacedBy(20.dp)) { rest() }
+        } else { story(); rest() }
+    }
     }
     if (code) Dialog(app.name, { code = false }) { CodeCard(app, link) }
     if (google) Dialog(s(Res.string.google_title), { google = false }) { Google(app) }
@@ -142,7 +153,7 @@ private fun History(app: SlotApp) {
         VersionLine(tags, tintFor(app.id), chosen = chosen, onChoose = { chosen = it })
         val r = past.getOrNull(chosen)
         val notes = if (r != null) r.notes else app.draft?.notes.orEmpty()
-        val version = r?.versionName ?: app.draft?.versionName.orEmpty()
+        val version = spoken(r?.versionName ?: app.draft?.versionName.orEmpty())
         Column(Modifier.fillMaxWidth().animateContentSize(MaterialTheme.motionScheme.defaultSpatialSpec()).semantics { liveRegion = LiveRegionMode.Polite }, Arrangement.spacedBy(5.dp)) {
             Text(
                 when {
@@ -164,7 +175,7 @@ fun Detail(label: String, value: String) {
             Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             SelectionContainer { Text(value, style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace)) }
         }
-        IconButton({ ui.copy(value) }) { Icon(Icons.Copy, "${s(Res.string.copy)}: $label", Modifier.size(20.dp)) }
+        IconAction(Icons.Copy, "${s(Res.string.copy)}: $label", size = 20.dp) { ui.copy(value) }
     }
 }
 

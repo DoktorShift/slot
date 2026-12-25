@@ -106,6 +106,12 @@ class StoreTest {
         assertEquals(Stop.Admission, app.job!!.stop)
         assertEquals(Door.Closed, slot.state.value.profile(me.id)!!.admission.door)
         assertNull(slot.catalog.find(app.id))
+        assertTrue(app.atDoor(slot.state.value.profile(me.id)))
+        val request = slot.accessRequest(app, me)
+        assertTrue(app.id in request.first && "npub1" in request.second && "new, made for publishing" in request.second)
+        slot.markAsked(me.id)
+        assertNotNull(slot.state.value.profile(me.id)!!.admission.askedAt)
+        assertNull(slot.state.value.profile(me.id)!!.admission.openedAt)
 
         // slot was closed meanwhile. A new instance picks the job up.
         scopes.last().cancel()
@@ -116,6 +122,8 @@ class StoreTest {
         app = later.state.value.app(app.id)!!
         assertNull(app.job!!.trouble, "stopped at ${app.job!!.stop}: ${app.job!!.detail}")
         assertTrue(app.isPublished)
+        assertNotNull(later.state.value.profile(me.id)!!.admission.openedAt, "the moment the door opened is kept")
+        assertTrue(app.justIn(later.state.value.profile(me.id)))
 
         val listed = assertNotNull(later.catalog.find(app.id))
         assertEquals(me.id, listed.publisher)
@@ -132,12 +140,15 @@ class StoreTest {
         assertEquals(before + 1, app.draft!!.versionCode)
         assertEquals(before, app.draft!!.raisedFrom)
         later.editNotes(app.id, "Second try")
+        // A name without any number, and with a space, which ends up in the records' addresses.
+        later.editVersion(app.id, "First light ")
         delay(1100)
         later.publish(app.id)
         app = later.settled(app.id)
         assertNull(app.job!!.trouble, "stopped at ${app.job!!.stop}: ${app.job!!.detail}")
         assertEquals(listOf(before + 1, before), app.releases.map { it.versionCode })
         assertEquals("Second try", later.catalog.find(app.id)!!.releases.first().notes)
+        assertEquals("First light", later.catalog.find(app.id)!!.releases.first().versionName)
 
         // Listing only.
         delay(1100)

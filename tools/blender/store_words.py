@@ -55,21 +55,27 @@ def save(im, path):
     print(path, im.size, os.path.getsize(path) // 1000, "KB")
 
 
+def find(src, lang, name):
+    """A picture without any words of its own is only needed once."""
+    return next((p for p in (f"{src}/{lang}-{name}.png", f"{src}/{name}.png") if os.path.exists(p)), None)
+
+
 def main(src, out):
     for lang, words in WORDS.items():
         os.makedirs(f"{out}/{lang}", exist_ok=True)
         for n, name in enumerate(ORDER, 1):
-            path = next((p for p in (f"{src}/{lang}-{name}.png", f"{src}/{name}.png") if os.path.exists(p)), None)
+            path = find(src, lang, name)
             if not path:
                 print("missing", lang, name)
                 continue
-            im = Image.open(path).convert("RGB")
+            im = Image.open(path).convert("RGB").resize((1080, 1920), Image.LANCZOS)
             k = im.width / 1080
             headline(im, words[name], INK[name], round(112 * k), im.width / 2, 205 * k, True)
             save(im, f"{out}/{lang}/{n:02d}-{name}.jpg")
-    if os.path.exists(f"{src}/banner.png"):
-        for lang, text in (("en", "Put your app\nwhere people\nfind it"), ("de", "Deine App,\nda wo Leute\nsie finden")):
-            im = Image.open(f"{src}/banner.png").convert("RGB")
+    for lang, text in (("en", "Put your app\nwhere people\nfind it"), ("de", "Bring deine\nApp zu den\nLeuten")):
+        path = find(src, lang, "banner")
+        if path:
+            im = Image.open(path).convert("RGB").resize((2048, 1000), Image.LANCZOS)
             headline(im, text, LIGHT, round(im.height * 0.15), im.width * 0.065, im.height * 0.5, False)
             save(im, f"{out}/{lang}/banner.jpg")
 

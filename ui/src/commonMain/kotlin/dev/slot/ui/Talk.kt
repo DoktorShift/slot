@@ -49,7 +49,7 @@ fun Talk(app: SlotApp, profile: Profile?) {
         loading = false
     }
     val t = talk
-    Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(6.dp)) {
+    Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp)) {
         Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
             Heading(s(Res.string.talk_title), Modifier.weight(1f))
             if (loading) LoadingIndicator(Modifier.size(28.dp))
@@ -65,10 +65,9 @@ fun Talk(app: SlotApp, profile: Profile?) {
         }
         val answers = t.comments.filter { it.fromMe && it.replyTo != null }.groupBy { it.replyTo }
         val open = t.comments.filter { !(it.fromMe && it.replyTo != null) }
-        if (open.isEmpty()) Text(s(Res.string.talk_none), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        open.take(20).forEachIndexed { i, c ->
-            if (i > 0) Line()
-            Said(app, c, answers[c.id].orEmpty().sortedBy { it.at }, profile) { round++ }
+        Group {
+            if (open.isEmpty()) Cell { Text(s(Res.string.talk_none), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            for (c in open.take(20)) Cell { Said(app, c, answers[c.id].orEmpty().sortedBy { it.at }, profile) { round++ } }
         }
     }
 }
@@ -79,7 +78,7 @@ private fun Said(app: SlotApp, c: Comment, answers: List<Comment>, profile: Prof
     var answering by remember(c.id) { mutableStateOf(false) }
     var text by remember(c.id) { mutableStateOf("") }
     var busy by remember(c.id) { mutableStateOf(false) }
-    Column(Modifier.padding(vertical = 14.dp), Arrangement.spacedBy(8.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Words(c.author, c.picture, c.event.pubKey, c)
         for (a in answers) Row(Modifier.padding(start = 28.dp)) { Column(verticalArrangement = Arrangement.spacedBy(6.dp)) { Words(profile?.name.orEmpty(), profile?.picture, a.event.pubKey, a) } }
         if (answering) {

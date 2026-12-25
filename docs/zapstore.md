@@ -19,13 +19,17 @@ Checked on 25 December 2026 against Zapstore's [publishing guide](https://zapsto
 
 ## Getting in
 
-The store decides by itself, from its publisher list and a web of trust score. Nobody reviews by hand. A profile with a history usually passes and a new one usually doesn't.
+The store's server lets a publisher in when one of these is true (`relay/pkg/policy/gate.go`): they have already published an app there, they are on Zapstore's publisher list, their web of trust score is high enough, or they can prove that they own an app that is already listed. A profile with a history usually passes and a new one usually doesn't.
 
-- slot recommends an existing profile before a new one is made, and again when the store refuses.
-- A permission to upload is asked for once and kept, so looking whether the door is open costs people nothing.
-- For a new profile it writes a complete request and carries on by itself after admission.
-- Zapstore's terms mention a one-time fee. If the server announces one, slot shows the amount and Zapstore's own page. slot takes no part in the payment.
-- Blocked files and profiles lead to Zapstore's public list with the reason.
+A person on Zapstore's team adds new publishers to the list, on request. In the seven requests on GitHub between May and November 2026 that asked for this, the answer came after 6 minutes to a little over 3 days. The team also asked why a profile was empty. That is why slot does the following:
+
+- **Before:** it recommends an existing profile before a new one is made. Whoever publishes with a new one reads before pressing the button that the first app may take a few days.
+- **Asking:** it writes the complete request, with the app, its ID, the profile and its key. When the person opens it, slot makes the name and picture of a new profile public, so that the team sees who is asking (`Publisher.introduce`).
+- **Waiting:** the page shows three steps: request sent, Zapstore lets you in, app goes live. It says when slot last looked, and leads to the request instead of starting a second one. After four days without an answer it suggests a look at the request, because Zapstore may have asked something.
+- **Looking:** slot asks every 5 minutes while it is open, and on Android every 15 minutes or so when it is closed. The permission to upload is asked for once and kept, so this costs people nothing.
+- **In:** slot says so with a notification and on the page, and carries on by itself. Everything else of that profile that was waiting goes on as well. From then on the door stays open, because the profile has published.
+
+Zapstore's terms mention a one-time fee, and the team has announced one for unknown profiles. If the server states it, slot shows the amount and Zapstore's own page. slot takes no part in the payment. Blocked files and profiles lead to Zapstore's public list with the reason.
 
 ## The page people see
 
@@ -44,7 +48,12 @@ The store decides by itself, from its publisher list and a web of trust score. N
 ## Versions
 
 - Phones compare the build number. slot raises it when a file repeats an old one, so people never have to know it exists.
-- The visible version is free text for the store. When a tool always writes the same one, slot counts on (1.0 becomes 1.0.1) and offers the next number for a small fix, something new or a big change (`Versions`).
+- The visible version is free text for the store. Its app compares only the build number, so any name works, with or without numbers.
+- slot offers five ways and shows by example how each goes on (`Versions`, `Naming`): counting (1, 2, 3), the month (2026.12, 2027.1), numbers with a meaning (1.0, 1.0.1, 1.1, 2.0), the newest Bitcoin block (981549) and a name of its own (Spring). The first version can be named too.
+- Words can follow any number, as in 1.3 Lima. After a city from slot's list, the next one from A to Z is suggested. A fix keeps its city. For other words slot asks.
+- The Bitcoin block comes from mempool.space, or blockstream.info if that doesn't answer (`Catalog.block`). Both are asked only when somebody has chosen this way. Without an answer the tool's own number stands.
+- slot recognises the way the last version was named and continues it. It asks how big the change is for numbers with a meaning, and what the version is called for names. When a tool always writes the same number, slot counts on.
+- The name is part of the public record only. Inside the app file, the version its tool wrote stays as it is.
 - The app's page in slot says which version is live, which one comes next and which ones came before.
 
 ## Looking after an app

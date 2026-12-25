@@ -54,6 +54,8 @@ data class Profile(
     /** True once the public name was sent out, or when the profile existed before slot. */
     val announced: Boolean = false,
     val createdAt: Long = 0,
+    /** True when slot made this profile, so it has no history anywhere else. */
+    val made: Boolean = false,
 )
 
 @Serializable
@@ -80,7 +82,14 @@ enum class Door { Unknown, Open, Closed }
 
 /** Whether Zapstore accepts this profile as a publisher. */
 @Serializable
-data class Admission(val door: Door = Door.Unknown, val askedAt: Long? = null, val checkedAt: Long = 0)
+data class Admission(
+    val door: Door = Door.Unknown,
+    /** When the person sent their request. */
+    val askedAt: Long? = null,
+    val checkedAt: Long = 0,
+    /** When a closed door opened. */
+    val openedAt: Long? = null,
+)
 
 /** An app's own signing key. The private part is in the vault under "seal/[id]". */
 @Serializable
@@ -193,6 +202,12 @@ data class SlotApp(
     val newest: Long get() = releases.maxOfOrNull { it.versionCode } ?: 0
     val live: Release? get() = releases.firstOrNull()
     val isPublished: Boolean get() = releases.isNotEmpty() && !removed && !unclaimed
+
+    /** True while the store has not let this app's profile in, also in the moment in which slot looks again. */
+    fun atDoor(p: Profile?): Boolean = job != null && !job.finished && (job.trouble == Trouble.NotAdmitted || job.trouble == null && job.stop == Stop.Admission && p?.admission?.door == Door.Closed)
+
+    /** True when the door opened for the publication that is under way or has just finished. */
+    fun justIn(p: Profile?): Boolean = job != null && (p?.admission?.openedAt ?: 0) >= job.startedAt.coerceAtLeast(1)
 }
 
 @Serializable

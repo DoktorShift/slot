@@ -20,14 +20,17 @@ Keys never go into this folder.
 
 ## Store pictures
 
-`store/pictures` shows real screens of slot, hung on its rope. When the screens change, take new ones (1080 pixels wide, with invented data) and render again:
+`store/pictures` shows real screens of slot, photographed on a small set in Blender. When the screens change, take new ones (360 × 728 points at 4.5 pixels per point, with invented data) as `en-app.png`, `en-describe.png` and so on, and render again:
 
 ```
-blender -b --factory-startup -P tools/blender/store_pictures.py -- --scene app --screen screen.png --out renders/en-app.png
+python3 tools/blender/store_screens.py screens pictures screens/ready
+blender -b --factory-startup -P tools/blender/store_pictures.py -- --scene app --lang en --screens screens/ready --out renders/en-app.png
 python3 tools/blender/store_words.py renders store/pictures
 ```
 
-The scenes are `app`, `describe`, `live`, `update` and `home`, once per language, plus `seal` and `banner` without a screen. The headlines are in `store_words.py`, which also keeps every file below Zapstore's 500 KB.
+`pictures` holds the three invented screenshots of the example app (`t1-en.png` to `t3-de.png`). The scenes are `app`, `describe`, `live`, `update` and `home`, once per language, plus `seal` and `banner`. While you work on a scene, `--res 960 --samples 24 --density 0.4` is enough. With `--gpu` a Mac renders several times faster, but needs about 10 GB of free memory for it. The headlines are in `store_words.py`, which also keeps every file below Zapstore's 500 KB.
+
+`store_screens.py` cuts the app cards out of the `home` screen, and its shadows follow the pictures in `describe`. If those pages change, bring `CARDS` and `SHOTS` up to date.
 
 ## The web version
 

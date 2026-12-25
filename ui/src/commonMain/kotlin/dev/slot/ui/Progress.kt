@@ -20,7 +20,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -39,7 +38,6 @@ import dev.slot.core.model.SlotApp
 import dev.slot.core.model.SlotState
 import dev.slot.core.model.Stop
 import dev.slot.core.model.Trouble
-import dev.slot.core.net.EntryFee
 import dev.slot.ui.res.*
 
 @Composable
@@ -52,7 +50,10 @@ fun ProgressScreen(app: SlotApp, state: SlotState) {
     when {
         job.finished && job.kind == JobKind.Removal -> LaunchedEffect(active) { if (!active) return@LaunchedEffect; ui.slot.dismissJob(app.id); ui.nav.root(Route.Home); ui.say(Res.string.status_removed) }
         job.finished -> Arrived(app, job, state)
-        else -> Travelling(app, job, state)
+        else -> {
+            val asking by ui.slot.signers.waiting.collectAsState()
+            if (app.atDoor(state.profile(app.profileId)) && asking.values.none { it.appId == app.id }) WaitingScreen(app, state) else Travelling(app, job, state)
+        }
     }
 }
 
@@ -63,12 +64,11 @@ private fun Travelling(app: SlotApp, job: Job, state: SlotState) {
     val profile = state.profile(app.profileId)
     val asking by ui.slot.signers.waiting.collectAsState()
     val question = asking.values.firstOrNull { it.appId == app.id }?.takeIf { job.stop != Stop.Check && job.stop != Stop.Send }
-    val waiting = job.trouble == Trouble.NotAdmitted
     // Only felt when it happens, not each time somebody looks at it.
     val before = remember { job.trouble }
     val feel = LocalHapticFeedback.current
     LaunchedEffect(job.trouble) { if (job.trouble != before && job.trouble?.needsPerson == true) feel.performHapticFeedback(HapticFeedbackType.Reject) }
-    val stuck = job.trouble != null && !waiting
+    val stuck = job.trouble != null
     val stops = when (job.kind) {
         JobKind.Release -> listOf(Res.string.stop_sealed, Res.string.stop_admitted, Res.string.stop_sent, Res.string.stop_checked, Res.string.stop_live)
         else -> listOf(Res.string.stop_admitted, Res.string.stop_sent, Res.string.stop_live)
@@ -90,11 +90,12 @@ private fun Travelling(app: SlotApp, job: Job, state: SlotState) {
     }
     Page(width = 720.dp) {
         Title(s(if (stuck && job.trouble!!.needsPerson) Res.string.progress_hold else Res.string.progress_title, if (job.kind == JobKind.Release && app.isPublished) "${app.name} ${app.draft?.versionName.orEmpty()}".trim() else app.name))
-        JourneyLine(stops, reached, within, moving = !stuck && !waiting) { AppIcon(app.icon(), app.name, app.id, 58.dp) }
+        JourneyLine(stops, reached, within, moving = !stuck) { AppIcon(app.icon(), app.name, app.id, 58.dp) }
+        // The wait is over. This is worth a moment, whatever comes next.
+        if (app.justIn(profile)) Banner(Tone.Good, s(Res.string.wait_in_title), s(Res.string.wait_in_body))
         val next = app.draft?.versionName
-        if (job.kind == JobKind.Release && app.isPublished && next != null) Note(s(Res.string.version_stays, app.live!!.versionName, next))
+        if (job.kind == JobKind.Release && app.isPublished && next != null) Note(s(Res.string.version_stays, spoken(app.live!!.versionName), spoken(next)))
         when {
-            waiting && profile != null -> Waiting(app, state, profile.admission.askedAt != null)
             stuck -> Stuck(app, job, profile)
             question != null -> ApprovalCard(question, job.stop != Stop.Approve, { ui.run { ui.slot.askAgain(app.id) } }) { ui.nav.go(Route.Connect(app.id)) }
             else -> Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -116,47 +117,7 @@ private fun Travelling(app: SlotApp, job: Job, state: SlotState) {
                 Lead(s(Res.string.progress_leave))
             }
         }
-        if (job.events.none { it.sent } && (stuck || waiting || question != null)) Quiet(s(Res.string.cancel), { ui.run { ui.slot.cancelJob(app.id) } }, Flush)
-    }
-}
-
-/** The one stretch that depends on a person elsewhere. Calm, with exactly one thing to do. */
-@Composable
-private fun Waiting(app: SlotApp, state: SlotState, asked: Boolean) {
-    val ui = LocalUi.current
-    val profile = state.profile(app.profileId) ?: return
-    val request = remember(app, profile) { ui.slot.accessRequest(app, profile) }
-    var opened by remember { mutableStateOf(false) }
-    if (asked) {
-        Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp), Alignment.CenterHorizontally) {
-            Sloth(Res.drawable.sloth_rest, 200.dp)
-            Title(s(Res.string.wait_asked_title), align = TextAlign.Center)
-            Lead(s(Res.string.wait_asked_body), Modifier.widthIn(max = 460.dp), align = TextAlign.Center)
-            Actions(centered = true) {
-                Secondary(s(Res.string.wait_check), { ui.slot.work(app.id) })
-                Quiet(s(Res.string.wait_request), { ui.host.open(ui.slot.requestLink(request)) })
-            }
-        }
-        return
-    }
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { Heading(s(Res.string.wait_title)); Lead(s(Res.string.wait_body)) }
-    Card(Modifier.fillMaxWidth()) {
-        Text(request.first, style = MaterialTheme.typography.titleSmall)
-        Text(request.second, Modifier.padding(top = 8.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    }
-    Actions {
-        if (opened) Primary(s(Res.string.wait_sent), { ui.run { ui.slot.markAsked(profile.id) } }, icon = Icons.Check)
-        else Primary(s(Res.string.wait_request), { ui.host.open(ui.slot.requestLink(request)); opened = true }, icon = Icons.Open)
-        Secondary(s(Res.string.wait_copy), { ui.copy(request.first + "\n\n" + request.second); opened = true }, icon = Icons.Copy)
-    }
-    Note(s(Res.string.wait_request_note))
-    val fee by produceState<EntryFee?>(null) { value = ui.slot.catalog.entryFee() }
-    fee.let { f ->
-        if (f == null) FlowRow(itemVerticalAlignment = Alignment.CenterVertically) { Note(s(Res.string.wait_terms)); Quiet(s(Res.string.store_terms), { ui.host.open(ui.slot.config.termsPage) }) }
-        else Banner(Tone.Neutral, s(Res.string.wait_fee, "${grouped(f.amount)} ${f.unit}".trim()), null) { f.page?.let { p -> Secondary(s(Res.string.wait_fee_open), { ui.host.open(p) }, icon = Icons.Open) } }
-    }
-    if (app.releases.isEmpty()) Group {
-        Entry(s(Res.string.wait_other), s(Res.string.wait_other_note), Icons.Person, onClick = { ui.run { ui.slot.cancelJob(app.id); ui.nav.root(Route.Setup(app.id)); ui.nav.go(Route.Connect(app.id)) } })
+        if (job.events.none { it.sent } && (stuck || question != null)) Quiet(s(Res.string.cancel), { ui.run { ui.slot.cancelJob(app.id) } }, Flush)
     }
 }
 
@@ -216,7 +177,7 @@ private fun Arrived(app: SlotApp, job: Job, state: SlotState) {
     val settle = remember { Animatable(if (calm) 1f else 0f) }
     val feel = LocalHapticFeedback.current
     LaunchedEffect(Unit) { feel.performHapticFeedback(HapticFeedbackType.Confirm) }
-    LaunchedEffect(Unit) { settle.animateTo(1f, spring(dampingRatio = 0.42f, stiffness = 90f)) }
+    LaunchedEffect(Unit) { settle.animateTo(1f, spring(dampingRatio = 0.8f, stiffness = 140f)) }
 
     fun leave() = ui.run { ui.slot.dismissJob(app.id); ui.nav.root(Route.App(app.id)) }
     val done: @Composable () -> Unit = {
@@ -244,7 +205,7 @@ private fun Arrived(app: SlotApp, job: Job, state: SlotState) {
                 }, large = debut, align = TextAlign.Center,
             )
             val old = app.releases.getOrNull(1)?.versionName
-            if (job.kind == JobKind.Release) Lead(if (debut) s(Res.string.live_body, version) else listOfNotNull(old?.let { s(Res.string.live_since_update, version, it) }, s(Res.string.live_update_body)).joinToString(" "), Modifier.padding(top = 10.dp), align = TextAlign.Center)
+            if (job.kind == JobKind.Release) Lead(if (debut) listOfNotNull(s(Res.string.live_body, version), s(Res.string.live_in).takeIf { app.justIn(state.profile(app.profileId)) }).joinToString(" ") else listOfNotNull(old?.let { s(Res.string.live_since_update, spoken(version), spoken(it)) }, s(Res.string.live_update_body)).joinToString(" "), Modifier.padding(top = 10.dp), align = TextAlign.Center)
         }
         Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.CenterHorizontally) {
             if (!LocalCompact.current) done()

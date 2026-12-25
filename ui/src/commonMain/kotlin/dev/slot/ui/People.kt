@@ -102,11 +102,12 @@ fun ProfileScreen(id: String, state: SlotState) {
             Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 Title(p.name.ifBlank { s(Res.string.unnamed) })
                 if (p.admission.door == Door.Unknown) Text(s(accessText(p)), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                else Status(s(if (p.admission.door == Door.Open) Res.string.profile_known else Res.string.profile_unknown), if (p.admission.door == Door.Open) Tone.Good else Tone.Neutral)
+                else if (p.admission.door == Door.Open) Status(s(Res.string.profile_known), Tone.Good)
+                else Status(p.admission.askedAt?.let { s(Res.string.profile_asked, formatDate(it, ui.host.locale())) } ?: s(Res.string.profile_unknown), Tone.Neutral)
             }
         }
         if (apps.isNotEmpty()) Group(title = s(Res.string.profile_its_apps)) {
-            for (a in apps) Entry(a.name, picture = { AppIcon(a.icon(), a.name, a.id, 44.dp) }, note = { Status(where(a), status(a).second) }, onClick = { ui.openApp(a) })
+            for (a in apps) Entry(a.name, picture = { AppIcon(a.icon(), a.name, a.id, 44.dp) }, note = { Status(where(a, p), status(a, p).second) }, onClick = { ui.openApp(a) })
         }
         SearchLine(id, apps.isEmpty())
         Group {

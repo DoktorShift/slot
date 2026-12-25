@@ -32,6 +32,9 @@ interface Host {
     /** Opens BuhoGO's receive screen where it is installed, otherwise the place to get it. */
     fun openBuhoGo() { open(BuhoGo.WEB) }
     fun notify(title: String)
+
+    /** True where slot goes on looking after its window was closed. */
+    val carriesOn: Boolean get() = false
     fun locale(): String
 }
 

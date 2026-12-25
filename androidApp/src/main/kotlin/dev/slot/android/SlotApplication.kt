@@ -18,9 +18,7 @@ import dev.slot.core.model.SlotApp
 import dev.slot.core.net.StoreConfig
 import dev.slot.core.publish.Slot
 import dev.slot.ui.Pictures
-import dev.slot.ui.res.Res
-import dev.slot.ui.res.notify_attention
-import dev.slot.ui.res.notify_live
+import dev.slot.ui.news
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -29,7 +27,6 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
-import org.jetbrains.compose.resources.getString
 
 /** Lives as long as slot's process, so a publication goes on when the window is gone. */
 class SlotApplication : Application() {
@@ -59,19 +56,12 @@ class SlotApplication : Application() {
         }
     }
 
-    /** Tells about a finished or stuck publication, but only while slot isn't on screen. */
+    /** Tells what happened, but only while slot isn't on screen. */
     private suspend fun tell() {
-        var before = emptyMap<String, Pair<Boolean, Boolean>>()
+        var before = slot.state.value
         slot.state.collect { s ->
-            val now = s.apps.associate { it.id to ((it.job?.finished == true) to (it.job?.trouble?.needsPerson == true)) }
-            for (a in s.apps) {
-                val old = before[a.id] ?: continue
-                val new = now.getValue(a.id)
-                if (visible.value) continue
-                if (new.first && !old.first) note(a, getString(Res.string.notify_live, a.name))
-                else if (new.second && !old.second) note(a, getString(Res.string.notify_attention, a.name))
-            }
-            before = now
+            if (!visible.value) for ((app, words) in news(before, s)) note(app, words)
+            before = s
         }
     }
 

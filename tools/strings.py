@@ -141,13 +141,12 @@ restore_newer|This file was made by a newer slot. Update slot first.|Diese Datei
 wrong_password|That password doesn’t open the file.|Dieses Passwort öffnet die Datei nicht.
 wrong_key_file|slot can’t read this key file.|slot kann diese Schlüsseldatei nicht lesen.
 wrong_key_other|This key belongs to another app.|Dieser Schlüssel gehört zu einer anderen App.
-step_describe_title|How should people see it?|Wie sollen andere sie sehen?
+step_describe_title|How should people see it?|Stell deine App vor
 field_app_name|Name|Name
 field_summary|In one sentence|In einem Satz
 field_summary_hint|What does it do for people?|Was bringt sie den Leuten?
 field_pictures|Pictures|Bilder
 field_pictures_hint|Two or three screenshots from a phone work best.|Zwei oder drei Screenshots vom Handy wirken am besten.
-field_more|More details|Mehr Details
 field_description|Description|Beschreibung
 field_website|Website|Website
 field_source|Source code link|Link zum Quellcode
@@ -164,7 +163,7 @@ publish_changes|Publish changes|Änderungen veröffentlichen
 update_title|%1$s %2$s is ready|%1$s %2$s ist bereit
 update_notes|What’s new?|Was ist neu?
 update_notes_hint|People see this next to the update.|Das sehen Leute neben dem Update.
-update_raised|This is the number people see. The internal one hadn’t changed, so slot raised it for you.|Diese Nummer sehen die Leute. Die interne war unverändert, deshalb hat slot sie für dich erhöht.
+update_raised|Your app tool hadn’t counted on, so slot did it for you. Phones notice the update.|Dein App-Baukasten hatte nicht weitergezählt, das hat slot übernommen. Handys merken das Update.
 discard|Discard this file|Diese Datei verwerfen
 stop_sealed|Sealed|Versiegelt
 stop_admitted|Let in|Drin
@@ -178,15 +177,13 @@ progress_check_body|It reads your whole app first. That usually takes a few minu
 progress_upload|Sending your app|Deine App wird gesendet
 progress_approve|Approve it in your signer app|Bestätige in deiner Signier-App
 progress_leave|You can close slot. It carries on when you open it again.|Du kannst slot schließen. Beim nächsten Öffnen geht es weiter.
-wait_title|Zapstore doesn’t know this profile yet|Zapstore kennt dieses Profil noch nicht
-wait_body|Profiles that others already trust get in by themselves. A new one needs a place on Zapstore’s publisher list, once. Ask for it with this request, and slot carries on by itself as soon as you’re in.|Profile, denen andere schon vertrauen, kommen von selbst hinein. Ein neues braucht einmal einen Platz auf Zapstores Herausgeberliste. Frag mit dieser Anfrage danach, und slot macht von selbst weiter, sobald du drin bist.
-wait_asked_title|You’ve asked. slot keeps an eye on it|Du hast gefragt. slot behält es im Blick
-wait_asked_body|While it’s open, slot looks again every few minutes and carries on by itself. Your app and everything you wrote are kept.|Solange slot geöffnet ist, sieht es alle paar Minuten nach und macht von selbst weiter. Deine App und alle Texte bleiben erhalten.
+wait_title|Zapstore would like to meet you first|Zapstore möchte dich erst kennenlernen
+wait_body|Your app is ready. Anyone can publish on Zapstore, so its team takes a look at everyone who is new there. That way people can trust what they find.|Deine App ist fertig. Auf Zapstore kann jeder veröffentlichen, deshalb schaut sich das Team dort alle an, die neu sind. So können die Leute dem vertrauen, was sie finden.
+wait_asked_title|Zapstore has your request|Zapstore hat deine Anfrage
+wait_asked_body|There’s nothing left for you to do. slot looks every few minutes while it’s open, and right away when you open it again.|Du musst nichts mehr tun. Solange slot offen ist, sieht es alle paar Minuten nach, und beim nächsten Öffnen sofort.
 wait_request|Open the request|Anfrage öffnen
-wait_request_note|It opens on GitHub with everything filled in. You need a free account there.|Sie öffnet sich fertig ausgefüllt auf GitHub. Dort brauchst du ein kostenloses Konto.
 wait_copy|Copy the request|Anfrage kopieren
 wait_sent|I’ve sent it|Ich habe sie abgeschickt
-wait_check|Check now|Jetzt prüfen
 wait_other|Use another profile|Anderes Profil verwenden
 wait_other_note|One with a history and contacts often gets in right away.|Eins mit Vorgeschichte und Kontakten kommt oft sofort hinein.
 trouble_offline|No connection|Keine Verbindung
@@ -260,8 +257,8 @@ profile_on_device|Signs on this device|Signiert auf diesem Gerät
 profile_remote|Signs with another app|Signiert mit einer anderen App
 profile_phone|Signs with a signer app on this phone|Signiert mit einer Signier-App auf diesem Handy
 profile_browser|Signs with a browser extension|Signiert mit einer Browser-Erweiterung
-profile_known|Known to Zapstore|Bei Zapstore bekannt
-profile_unknown|Not known to Zapstore yet|Bei Zapstore noch nicht bekannt
+profile_known|Let in by Zapstore|Von Zapstore hineingelassen
+profile_unknown|Not let in by Zapstore yet|Von Zapstore noch nicht hineingelassen
 profile_id|Public ID|Öffentliche ID
 profile_export|Use this profile elsewhere|Dieses Profil woanders nutzen
 profile_export_body|This text holds the profile’s secret, protected by the password you choose. Anyone with both can publish in its name.|Dieser Text enthält das Geheimnis des Profils, geschützt durch dein Passwort. Wer beides hat, kann in seinem Namen veröffentlichen.
@@ -435,12 +432,11 @@ version_live|Live now|Jetzt live
 version_next|Next|Als Nächstes
 version_unfinished|Setup not finished|Einrichtung noch offen
 version_card_live|%1$s is live|%1$s ist live
-version_field|Version|Version
 version_fix|Small fix|Korrektur
 version_feature|Something new|Etwas Neues
 version_major|Big change|Viel Neues
-version_taken|%1$s is already out. Choose another number.|%1$s gibt es schon. Wähle eine andere Nummer.
-version_note|This is the number people see. slot looks after the internal one that phones compare.|Diese Nummer sehen die Leute. Um die interne, die Handys vergleichen, kümmert sich slot.
+version_taken|%1$s is already out. Choose another name.|%1$s gibt es schon. Wähle einen anderen Namen.
+version_note|This is the name people see. Phones notice the update by themselves.|Das ist der Name, den die Leute sehen. Handys merken das Update von selbst.
 version_stays|%1$s stays live until %2$s is through.|%1$s bleibt live, bis %2$s durch ist.
 live_since_update|%1$s took over from %2$s.|%1$s hat %2$s abgelöst.
 approve_first|This comes first. The rest follows in one go.|Das kommt zuerst. Der Rest folgt danach in einem Rutsch.
@@ -454,7 +450,6 @@ version_live_line|%1$s, live since %2$s|%1$s, live seit %2$s
 version_past_line|%1$s, released on %2$s|%1$s, erschienen am %2$s
 version_next_line|%1$s comes next|%1$s kommt als Nächstes
 version_question|How big is the change?|Wie groß ist die Änderung?
-version_other|Use another number|Andere Nummer verwenden
 edit_with|New texts and pictures go out together with this version.|Neue Texte und Bilder gehen zusammen mit dieser Version raus.
 discard_title|Discard this file?|Diese Datei verwerfen?
 discard_body|What you’ve filled in for this app is thrown away too.|Was du für diese App ausgefüllt hast, geht dabei auch verloren.
@@ -471,6 +466,77 @@ connect_paste_only|Paste a link or key|Link oder Schlüssel einfügen
 edit|Edit|Bearbeiten
 trouble_extension|slot can’t find your browser extension|slot findet deine Browser-Erweiterung nicht
 trouble_extension_body|Switch it on for this page, reload it and try again. Everything you did is saved.|Schalte sie für diese Seite ein, lade die Seite neu und versuche es noch einmal. Alles, was du gemacht hast, ist gesichert.
+wait_once|You only do this once. From then on, updates and new apps go out right away.|Das machst du nur einmal. Danach gehen Updates und neue Apps sofort raus.
+wait_step_ask|Send your request|Anfrage abschicken
+wait_step_ask_body|slot has written it for you. It opens on GitHub, where Zapstore collects them. You need a free account there, and anyone can read it.|slot hat sie schon geschrieben. Sie öffnet sich auf GitHub, wo Zapstore sie sammelt. Du brauchst dort ein kostenloses Konto, und jeder kann sie lesen.
+wait_step_ask_open|Press the green button below the text on GitHub. Then come back and tell slot that it’s sent.|Drück auf GitHub den grünen Knopf unter dem Text. Komm dann zurück und sag slot, dass sie abgeschickt ist.
+wait_step_asked|Request sent|Anfrage abgeschickt
+wait_step_asked_on|On %1$s|Am %1$s
+wait_step_read|Zapstore lets you in|Zapstore lässt dich hinein
+wait_step_read_body|Someone on the team reads it. Often that takes a few hours, sometimes a few days.|Jemand aus dem Team liest sie. Oft dauert das ein paar Stunden, manchmal ein paar Tage.
+wait_step_live|%1$s goes live|%1$s geht live
+wait_step_live_body|slot publishes it by itself, exactly as it is now.|slot veröffentlicht sie von selbst, genau so, wie sie jetzt ist.
+wait_step_live_approve|slot tells you. You confirm once, and it goes out.|slot sagt dir Bescheid. Du bestätigst einmal, dann geht sie raus.
+wait_asked_body_closed|There’s nothing left for you to do. slot keeps looking, even when it’s closed, and tells you when you’re in.|Du musst nichts mehr tun. slot schaut weiter nach, auch wenn es geschlossen ist, und sagt dir Bescheid, sobald du drin bist.
+wait_late_title|This is taking longer than usual|Das dauert länger als sonst
+wait_late_body|Zapstore may have asked you something. Have a look at your request.|Vielleicht hat Zapstore eine Rückfrage. Sieh dir deine Anfrage einmal an.
+wait_again|Open it again|Noch einmal öffnen
+wait_read|Read the request|Anfrage lesen
+wait_mine|See my request|Meine Anfrage ansehen
+wait_mine_note|Your requests on GitHub, with Zapstore’s answers|Deine Anfragen auf GitHub, mit den Antworten von Zapstore
+wait_look|Look now|Jetzt nachsehen
+wait_not_yet|Not yet. slot keeps looking.|Noch nicht. slot schaut weiter nach.
+wait_looked_now|slot has just looked.|slot hat gerade nachgesehen.
+wait_looked_min|slot last looked %1$s minutes ago.|slot hat zuletzt vor %1$s Minuten nachgesehen.
+wait_edit|Change something first|Erst noch etwas ändern
+wait_edit_note|Texts, pictures or the version. Your request stays valid.|Texte, Bilder oder die Version. Deine Anfrage bleibt gültig.
+wait_in_title|You’re in!|Du bist drin!
+wait_in_body|Zapstore has let you in. From now on, whatever you publish goes out right away.|Zapstore hat dich hineingelassen. Ab jetzt geht alles, was du veröffentlichst, sofort raus.
+live_in|Zapstore knows you now, so your next update goes out right away.|Zapstore kennt dich jetzt, dein nächstes Update geht also sofort raus.
+door_soon|You’re new on Zapstore, so its team lets you in once before your first app appears. That can take a few days. After that, everything goes out right away.|Du bist neu bei Zapstore, deshalb lässt dich das Team einmal hinein, bevor deine erste App erscheint. Das kann ein paar Tage dauern. Danach geht alles sofort raus.
+step_done|Done|Erledigt
+step_now|Now|Jetzt
+step_ahead|Comes next|Kommt noch
+notify_in|You’re in! %1$s is going live now|Du bist drin! %1$s geht jetzt live
+notify_in_approve|You’re in! Confirm %1$s and it goes live|Du bist drin! Bestätige %1$s, dann geht sie live
+status_ask|Send your request|Anfrage abschicken
+profile_asked|Asked Zapstore on %1$s|Bei Zapstore angefragt am %1$s
+short_link|Link|Link
+short_view|Store|Store
+short_code|Code|Code
+naming_title|Name this version|Version benennen
+naming_body|You can’t get this wrong. Phones notice updates by themselves.|Falsch machen kannst du hier nichts. Handys merken Updates von selbst.
+naming_count|Just count|Einfach zählen
+naming_count_note|1, 2, 3 and so on|1, 2, 3 und so weiter
+naming_month|The month|Der Monat
+naming_month_note|%1$s now, %2$s next month|Jetzt %1$s, im nächsten %2$s
+naming_steps|Numbers with a meaning|Zahlen mit Bedeutung
+naming_steps_note|1.0.1 for a small fix, 1.1 for something new, 2.0 for a big change|1.0.1 für eine Korrektur, 1.1 für etwas Neues, 2.0 für viel Neues
+naming_block|The Bitcoin block|Der Bitcoin-Block
+naming_block_note|The number of the newest block, about 144 more each day|Die Nummer des neuesten Blocks, jeden Tag etwa 144 mehr
+naming_block_then|The next version takes the newest block again.|Die nächste Version nimmt wieder den neuesten Block.
+naming_block_asking|slot asks mempool.space for the newest block…|slot fragt mempool.space nach dem neuesten Block…
+naming_block_failed|mempool.space isn’t answering. You can also type the number yourself.|mempool.space antwortet nicht. Du kannst die Nummer auch selbst eintippen.
+naming_block_again|Ask again|Noch mal fragen
+naming_city|Add a city|Eine Stadt dazu
+naming_city_note|%1$s, then %2$s, and so on from A to Z|%1$s, dann %2$s und so weiter von A bis Z
+naming_words|A name of its own|Ein eigener Name
+naming_words_note|Spring, Harbour, First light|Frühling, Hafen, Erstes Licht
+naming_early|Still trying out|Noch am Testen
+naming_ready|Ready for everyone|Bereit für alle
+naming_field|People see|Die Leute sehen
+naming_hint|Spring|Frühling
+naming_then|After that, slot suggests %1$s.|Danach schlägt slot %1$s vor.
+naming_use|Use this name|Diesen Namen nehmen
+version_first|First version|Erste Version
+version_block|Block %1$s|Block %1$s
+version_word|The word after the number|Das Wort nach der Nummer
+version_words|What’s this version called?|Wie heißt diese Version?
+version_words_hint|The last one was “%1$s”.|Die letzte hieß „%1$s“.
+version_change|Name it differently|Anders benennen
+description_none|Tell people more. You can also do this later.|Erzähl mehr darüber. Das geht auch später.
+links_title|Links and details|Links und Details
+links_none|Website, source code, licence, keywords|Website, Quellcode, Lizenz, Stichwörter
 '''
 import html
 en,de=[],[]

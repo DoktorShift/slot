@@ -33,6 +33,8 @@ data class StoreConfig(
     val homeRelays: List<String>,
     /** Where slot meets signer apps that connect by code. */
     val signerRelays: List<String>,
+    /** Who is asked for the newest Bitcoin block, in this order, and only by people who name their versions after it. */
+    val blockPages: List<String> = emptyList(),
     /** How long slot waits at the door for a person's signer. Approvals that come later still count while slot is open. */
     val signerPatienceMs: Long = 10 * 60_000L,
     val about: About = About("slot", "https://github.com/DoktorShift/slot", "https://raw.githubusercontent.com/DoktorShift/slot/main/docs/images/icon.png"),
@@ -41,7 +43,7 @@ data class StoreConfig(
 
     /** The same store on another server, cut off from every public place. For tests and for trying slot out. */
     fun isolated(relay: String, files: String, filesHost: String) = copy(
-        relay = relay, files = files, filesHost = filesHost, directories = emptyList(), pictureServers = emptyList(),
+        relay = relay, files = files, filesHost = filesHost, directories = emptyList(), pictureServers = emptyList(), blockPages = emptyList(),
         commentRelays = emptyList(), homeRelays = emptyList(), signerRelays = listOf(relay),
     )
 
@@ -64,6 +66,7 @@ data class StoreConfig(
             // Tried before each use, see Relays.delivering. Never one that counts messages per household:
             // relay.damus.io allows about eight a minute, then bans the address for an hour.
             signerRelays = listOf("wss://relay.nsec.app", "wss://relay.primal.net", "wss://bucket.coracle.social", "wss://relay.ditto.pub"),
+            blockPages = listOf("https://mempool.space/api/blocks/tip/height", "https://blockstream.info/api/blocks/tip/height"),
         )
     }
 }

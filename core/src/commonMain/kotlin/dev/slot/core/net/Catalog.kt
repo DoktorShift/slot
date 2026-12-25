@@ -19,6 +19,7 @@ import com.vitorpamplona.quartz.utils.toLongValue
 import dev.slot.core.model.Listing
 import dev.slot.core.model.Picture
 import dev.slot.core.model.Release
+import dev.slot.core.publish.Versions
 import io.ktor.client.HttpClient
 import io.ktor.client.request.get
 import io.ktor.client.request.header
@@ -28,6 +29,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** An app as the store lists it right now. */
 class ListedApp(
@@ -157,6 +159,17 @@ class Catalog(private val relays: Relays, private val http: HttpClient, private 
         throw e
     } catch (_: Throwable) {
         null
+    }
+
+    /** The number of the newest Bitcoin block, or null when nobody answers with one. */
+    suspend fun block(): Long? = config.blockPages.firstNotNullOfOrNull { page ->
+        try {
+            withTimeoutOrNull(6_000) { http.get(page).bodyAsText().trim().toLongOrNull()?.takeIf { it in Versions.BLOCKS } }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Throwable) {
+            null
+        }
     }
 
     /** Comments, thanks and reports about an app. [publishers] are the keys its page was ever signed by. */

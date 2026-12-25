@@ -8,7 +8,7 @@ Maybe you made your app with an AI tool, maybe you wrote it yourself. Either way
 
 You don't need any technical knowledge, and slot itself needs no account.
 
-<p align="center"><img src="docs/images/live.png" width="700" alt="slot shows a sloth holding a parcel and the words: Tidewatch is out in the world"></p>
+<p align="center"><img src="store/pictures/en/banner.jpg" width="820" alt="A sloth hangs on a rope and holds a phone. The phone shows an app that slot has put on Zapstore."></p>
 
 ## What you need
 
@@ -44,7 +44,13 @@ You only do this once. Your Mac asks because this early version isn't registered
 4. **Describe your app.** One sentence and two or three pictures are enough.
 5. **Publish.** slot does the rest and tells you when your app is live. You get a link and a code to share.
 
-If you're new, Zapstore has to let you in first. slot prepares the request for you and carries on by itself once you're in. The request goes through GitHub, so you need a free account there, once.
+**The very first time, Zapstore wants to know who you are.** Somebody on its team lets new publishers in, once:
+
+1. slot has written the request for you. You send it on GitHub, where you need a free account.
+2. Zapstore reads it. Often that takes a few hours, sometimes a few days. slot keeps looking and shows you where things stand.
+3. You're in. slot tells you and carries on with your app by itself.
+
+From then on, updates and new apps go out right away. Do you already have a profile you use in other apps? Connect it. One with a history often gets in without asking.
 
 **You can stop any time.** Everything you've filled in is saved, and you'll find it on slot's first page.
 
@@ -55,6 +61,22 @@ When you publish, slot gives you one file and asks you for a password.
 > **This file is the only way back to your apps if you lose your computer or phone.** Nobody else has a copy, and nobody can reset the password. Not even us.
 
 Put a copy somewhere else, such as a USB stick or your cloud folder, and write the password down.
+
+## Give your versions a name
+
+People see a name next to every version of your app. You choose how you want to do it, and slot continues from there:
+
+| Your way | How it goes on |
+| --- | --- |
+| Just count | 1, 2, 3 |
+| The month | 2026.12, then 2027.1 |
+| Numbers with a meaning | 1.0, then 1.0.1 for a small fix, 1.1 for something new, 2.0 for a big change |
+| The Bitcoin block | 981549, the newest block at that moment |
+| A name of its own | Spring, Harbour, First light |
+
+You can add a city to any number: 1.0 Amsterdam, then 1.1 Bergen, and so on from A to Z. slot always knows the next one. A word of your own works just as well.
+
+You can't do anything wrong here. The name is only for people. Phones notice an update by themselves.
 
 ## Afterwards
 
@@ -78,7 +100,7 @@ No. slot publishes to Zapstore. Your app can be in both.
 An Android phone with Android 10 or newer and the free Zapstore app.
 
 **Where is my data?**
-On your device. slot has no server. Your app, its description and the name you chose become public when you publish. Nothing else does.
+On your device. slot has no server. Your app, its description and the name you chose become public when you publish. Nothing else does. If you name your versions after the Bitcoin block, slot asks mempool.space for its number.
 
 **My profile is in a signer app or a browser extension. Does that work?**
 Yes. Choose *Connect a profile*. Your key stays where it is, and slot asks there for everything at once when you publish.
@@ -86,7 +108,7 @@ Yes. Choose *Connect a profile*. Your key stays where it is, and slot asks there
 **Can somebody else publish an update to my app?**
 No. Your app carries a seal that only you have. slot makes it for you and keeps it on your device.
 
-## This is version 0.2.0
+## This is version 0.3.0
 
 It is still an early version, and you should know what that means:
 

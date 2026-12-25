@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -47,6 +46,7 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.slot.core.io.readAll
+import dev.slot.core.model.Door
 import dev.slot.core.model.Listing
 import dev.slot.core.model.Picture
 import dev.slot.core.model.Profile
@@ -54,6 +54,7 @@ import dev.slot.core.model.SetupNote
 import dev.slot.core.model.SlotApp
 import dev.slot.core.model.SlotState
 import dev.slot.core.platform.PickedFile
+import dev.slot.core.publish.Naming
 import dev.slot.core.publish.Versions
 import dev.slot.ui.res.*
 
@@ -152,10 +153,17 @@ private fun DescribeStep(app: SlotApp, profile: Profile) {
     Keep(listing) { ui.slot.editListing(app.id, it) }
     fun publish() = ui.run { ui.slot.editListing(app.id, listing); ui.slot.publish(app.id); ui.nav.swap(Route.Progress(app.id)) }
     val more = listOf(discard(app))
+    var naming by remember { mutableStateOf(false) }
+    val version = app.draft?.versionName.orEmpty()
+    if (naming) NameVersion(app, version, { naming = false }) { ui.run { ui.slot.editVersion(app.id, it) } }
     ListingEditor(
-        s(Res.string.step_describe_title), listing, { listing = it }, profile, app.id, more,
+        s(Res.string.step_describe_title), listing, { listing = it }, profile, app.id, more, rows = { Entry(s(Res.string.version_first), version, Icons.Tag, onClick = { naming = true }) },
         before = { app.draft?.hints?.takeIf { it.isNotEmpty() }?.let { Hints(app) } },
-        after = { Terms(); Note(s(Res.string.kept)) },
+        after = {
+            // Said before the button is pressed, so that the wait is no surprise after it.
+            if (profile.admission.door == Door.Closed || profile.made && profile.admission.door == Door.Unknown) Fact(Icons.Clock, s(Res.string.door_soon))
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) { Terms(); Note(s(Res.string.kept)) }
+        },
     ) { PublishBar(s(Res.string.publish_name, listing.name), profile, listing.name.isNotBlank(), more, ::publish) }
 }
 
@@ -187,7 +195,7 @@ fun PublishBar(text: String, profile: Profile, enabled: Boolean, more: List<Item
         }
     }
     if (LocalCompact.current) Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp), Alignment.CenterHorizontally) { name(); Actions { Primary(text, onClick, enabled = enabled) } }
-    else Row(horizontalArrangement = Arrangement.spacedBy(18.dp), verticalAlignment = Alignment.CenterVertically) { Primary(text, onClick, enabled = enabled); name(); Spacer(Modifier.weight(1f)); More(more) }
+    else Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) { More(more); name(); Primary(text, onClick, enabled = enabled) }
 }
 
 /** What the new seal may affect, so nobody finds out from their users. */
@@ -212,10 +220,16 @@ private fun UpdateStep(app: SlotApp, profile: Profile) {
     Keep(notes) { ui.slot.editNotes(app.id, it) }
     Keep(version) { ui.slot.editVersion(app.id, it) }
     fun publish() = ui.run { ui.slot.editNotes(app.id, notes); ui.slot.editVersion(app.id, version); ui.slot.publish(app.id); ui.nav.swap(Route.Progress(app.id)) }
-    val next = app.live?.versionName?.let { Versions.next(it) }
-    val numbers = if (next == null) emptyList() else listOf(Option(next.fix, next.fix, s(Res.string.version_fix)), Option(next.feature, next.feature, s(Res.string.version_feature)), Option(next.major, next.major, s(Res.string.version_major)))
-    // A number of one's own is the exception, so its field only appears when it is wanted or in use.
-    var own by remember(draft.file.name) { mutableStateOf(numbers.none { it.value == version }) }
+    val last = app.live?.versionName
+    val sizes = stepsAfter(app)
+    // Whoever gives names has to find the next one, so the question is asked right here.
+    val words = last != null && Versions.naming(last) == Naming.Words
+    // The same goes for a word of one's own after the number. Cities come by themselves.
+    val lastWord = last?.takeIf { !words }?.let { Versions.split(it).second }.orEmpty().takeIf { !Versions.isCity(it) }.orEmpty()
+    val number = Versions.split(version).first
+    var word by remember(draft.file.name) { mutableStateOf(Versions.split(draft.versionName).second) }
+    var naming by remember { mutableStateOf(false) }
+    if (naming) NameVersion(app, version, { naming = false }) { version = it; word = Versions.split(it).second }
     val compact = LocalCompact.current
     val more = listOf(discard(app))
     Page(width = 660.dp, barTitle = s(Res.string.update_title, app.name, version), actions = { if (compact) More(more) }, footer = { PublishBar(s(Res.string.publish_version, version), profile, version.isNotBlank() && !taken, more, ::publish) }) {
@@ -226,17 +240,19 @@ private fun UpdateStep(app: SlotApp, profile: Profile) {
         VersionLine(tagsOf(app, 8) + Tag(version, s(Res.string.version_next), Hang.Next), tintFor(app.id))
         Field(notes, { notes = it.take(4000) }, s(Res.string.update_notes), hint = s(Res.string.update_notes_hint), lines = 4)
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            if (numbers.isNotEmpty()) {
+            if (sizes.isNotEmpty()) {
                 Text(s(Res.string.version_question), style = MaterialTheme.typography.titleSmall)
-                Options(numbers, version, { version = it; own = false })
-            }
-            if (own) Field(version, { version = Versions.clean(it) }, s(Res.string.version_field), error = if (taken) s(Res.string.version_taken, version) else null, caps = KeyboardCapitalization.None, last = true)
-            else if (taken) Note(s(Res.string.version_taken, version), color = MaterialTheme.colorScheme.error)
-            Note(s(if (draft.raisedFrom != null) Res.string.update_raised else Res.string.version_note))
-            if (!own) Quiet(s(Res.string.version_other), { own = true }, Flush)
+                Options(sizes, sizes.firstOrNull { it.title == number }?.value, { version = Versions.take(it, if (lastWord.isEmpty()) Versions.split(version).second else word) })
+            } else if (words) Field(version, { version = Versions.clean(it) }, s(Res.string.version_words), hint = s(Res.string.version_words_hint, last), error = if (taken) s(Res.string.version_taken, version.trim()) else null, last = true)
+            if (lastWord.isNotEmpty()) Field(word, { w -> word = Versions.clean(w).trimStart { it.isDigit() || it == '(' }.take(16); version = Versions.join(number, word) }, s(Res.string.version_word), Modifier.padding(top = 8.dp), hint = s(Res.string.version_words_hint, lastWord), last = true)
+            if (taken && !words) Note(s(Res.string.version_taken, version), color = MaterialTheme.colorScheme.error)
+            else Note(s(if (draft.raisedFrom != null) Res.string.update_raised else Res.string.version_note))
         }
         if (draft.hints.isNotEmpty()) Hints(app)
-        Group { Entry(s(Res.string.edit_listing), s(Res.string.edit_with), Icons.Pencil, onClick = { ui.nav.go(Route.Edit(app.id)) }) }
+        Group {
+            Entry(s(Res.string.version_change), version.trim(), Icons.Tag, onClick = { naming = true })
+            Entry(s(Res.string.edit_listing), s(Res.string.edit_with), Icons.Pencil, onClick = { ui.nav.go(Route.Edit(app.id)) })
+        }
         Note(s(Res.string.kept))
     }
 }
@@ -261,15 +277,15 @@ fun EditScreen(app: SlotApp, state: SlotState) {
 }
 
 @Composable
-private fun ListingEditor(title: String, l: Listing, set: (Listing) -> Unit, profile: Profile, appId: String, more: List<Item>, before: @Composable () -> Unit = {}, after: @Composable () -> Unit = {}, footer: @Composable () -> Unit) = BoxWithConstraints(Modifier.fillMaxSize()) {
+private fun ListingEditor(title: String, l: Listing, set: (Listing) -> Unit, profile: Profile, appId: String, more: List<Item>, rows: @Composable () -> Unit = {}, before: @Composable () -> Unit = {}, after: @Composable () -> Unit = {}, footer: @Composable () -> Unit) = BoxWithConstraints(Modifier.fillMaxSize()) {
     val side = maxWidth >= 860.dp
     var looking by remember { mutableStateOf(false) }
-    Page(width = if (side) 1020.dp else 640.dp, barTitle = title, footer = footer, actions = { if (!side) Quiet(s(Res.string.preview), { looking = true }); if (LocalCompact.current) More(more) }) {
+    Page(width = if (side) 1020.dp else 640.dp, barTitle = l.name.ifBlank { title }, footer = footer, actions = { if (!side) Quiet(s(Res.string.preview), { looking = true }); if (LocalCompact.current) More(more) }) {
         Row(horizontalArrangement = Arrangement.spacedBy(44.dp)) {
             Column(Modifier.weight(1f), Arrangement.spacedBy(22.dp)) {
                 Title(title)
                 before()
-                Fields(l, set, appId)
+                Fields(l, set, appId, rows)
                 after()
             }
             if (side) Column(Modifier.width(340.dp).padding(top = 8.dp), Arrangement.spacedBy(10.dp)) { Note(s(Res.string.preview)); StorePreview(l, profile, appId) }
@@ -279,10 +295,10 @@ private fun ListingEditor(title: String, l: Listing, set: (Listing) -> Unit, pro
 }
 
 @Composable
-private fun Fields(l: Listing, set: (Listing) -> Unit, appId: String) {
+private fun Fields(l: Listing, set: (Listing) -> Unit, appId: String, rows: @Composable () -> Unit) {
     val ui = LocalUi.current
-    // What is filled in already is never hidden: it would look lost.
-    var more by remember { mutableStateOf(l.description.isNotBlank() || l.website.isNotBlank() || l.sourceCode.isNotBlank() || l.license.isNotBlank() || l.categories.isNotEmpty()) }
+    val compact = LocalCompact.current
+    var part by remember { mutableStateOf<Part?>(null) }
     var adding by remember { mutableStateOf(false) }
     Row(horizontalArrangement = Arrangement.spacedBy(18.dp), verticalAlignment = Alignment.Bottom) {
         val change = s(Res.string.change_icon)
@@ -314,16 +330,32 @@ private fun Fields(l: Listing, set: (Listing) -> Unit, appId: String) {
         }
         if (l.pictures.isEmpty()) Note(s(Res.string.field_pictures_hint))
     }
-    if (!more) Quiet(s(Res.string.field_more), { more = true }, Flush)
-    else {
-        Field(l.description, { set(l.copy(description = it.take(8000))) }, s(Res.string.field_description), hint = s(Res.string.field_description_hint), lines = 5)
-        Field(l.website, { set(l.copy(website = it.trim())) }, s(Res.string.field_website), hint = "https://", keyboard = KeyboardType.Uri)
-        Field(l.sourceCode, { set(l.copy(sourceCode = it.trim())) }, s(Res.string.field_source), hint = "https://", keyboard = KeyboardType.Uri)
-        Field(l.license, { set(l.copy(license = it.trim().take(48))) }, s(Res.string.field_license), hint = "MIT", caps = KeyboardCapitalization.None)
-        var words by remember { mutableStateOf(l.categories.joinToString(", ")) }
-        Field(words, { v -> words = v; set(l.copy(categories = v.split(',').map { it.trim().lowercase() }.filter { it.isNotEmpty() }.distinct().take(10))) }, s(Res.string.field_categories), last = true, caps = KeyboardCapitalization.None)
+    val describe: @Composable (Int) -> Unit = { lines -> Field(l.description, { set(l.copy(description = it.take(8000))) }, s(Res.string.field_description), hint = s(Res.string.field_description_hint), lines = lines) }
+    if (!compact) describe(6)
+    // The rest stays one step away, with what is already there in sight. On a phone long texts get a place of their own.
+    Group {
+        if (compact) Entry(s(Res.string.field_description), l.description.lineSequence().firstOrNull { it.isNotBlank() }?.replace("**", "")?.trim('#', '*', '-', ' ')?.short() ?: s(Res.string.description_none), Icons.Text, onClick = { part = Part.Description })
+        rows()
+        val known = listOf(l.website, l.sourceCode).map { it.removePrefix("https://").removePrefix("www.").trimEnd('/') } + l.license + l.categories
+        Entry(s(Res.string.links_title), known.filter { it.isNotBlank() }.joinToString(", ").short().ifEmpty { s(Res.string.links_none) }, Icons.Link, onClick = { part = Part.Links })
+    }
+    val end = if (compact) s(Res.string.done) else null
+    when (part) {
+        Part.Description -> Dialog(s(Res.string.field_description), { part = null }, end, { part = null }) { describe(9) }
+        Part.Links -> Dialog(s(Res.string.links_title), { part = null }, end, { part = null }) {
+            Field(l.website, { set(l.copy(website = it.trim())) }, s(Res.string.field_website), hint = "https://", keyboard = KeyboardType.Uri)
+            Field(l.sourceCode, { set(l.copy(sourceCode = it.trim())) }, s(Res.string.field_source), hint = "https://", keyboard = KeyboardType.Uri)
+            Field(l.license, { set(l.copy(license = it.trim().take(48))) }, s(Res.string.field_license), hint = "MIT", caps = KeyboardCapitalization.None)
+            var words by remember { mutableStateOf(l.categories.joinToString(", ")) }
+            Field(words, { v -> words = v; set(l.copy(categories = v.split(',').map { it.trim().lowercase() }.filter { it.isNotEmpty() }.distinct().take(10))) }, s(Res.string.field_categories), last = true, caps = KeyboardCapitalization.None)
+        }
+        null -> {}
     }
 }
+
+private enum class Part { Description, Links }
+
+private fun String.short() = if (length <= 72) this else take(70).trimEnd() + "…"
 
 @Composable
 private fun Shot(p: Picture, index: Int, count: Int, onRemove: () -> Unit, onMove: (Int) -> Unit) {

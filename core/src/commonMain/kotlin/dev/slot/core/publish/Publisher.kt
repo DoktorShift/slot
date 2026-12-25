@@ -262,7 +262,12 @@ class Publisher(
     }
 
     private suspend fun rememberDoor(profileId: String, open: Boolean) = holder.update { s ->
-        s.profile(profileId)?.let { s.withProfile(it.copy(admission = it.admission.copy(door = if (open) Door.Open else Door.Closed, checkedAt = platform.now()))) } ?: s
+        val p = s.profile(profileId) ?: return@update s
+        val now = platform.now()
+        val opened = open && p.admission.door == Door.Closed
+        val next = s.withProfile(p.copy(admission = p.admission.copy(door = if (open) Door.Open else Door.Closed, checkedAt = now, openedAt = if (opened) now else p.admission.openedAt)))
+        // Everything else of this profile was waiting for the same thing.
+        if (!opened) next else next.copy(apps = next.apps.map { a -> if (a.profileId == profileId && a.job?.trouble == Trouble.NotAdmitted) a.copy(job = a.job.copy(nextTryAt = now)) else a })
     }
 
     private suspend fun upload(app: SlotApp, job: Job, profile: Profile) {
@@ -357,6 +362,20 @@ class Publisher(
         val url = files.uploadPicture(auth, picture, hash, if (name.endsWith(".jpg")) "image/jpeg" else "image/png") ?: return profile.picture
         holder.update { s -> s.profile(profile.id)?.let { s.withProfile(it.copy(picture = url)) } ?: s }
         return url
+    }
+
+    /**
+     * Shows a new profile's name and picture before its first release, so that whoever reads the request for admission sees a person and
+     * not an empty page. Its records go out again with the release if the picture couldn't be stored yet.
+     */
+    suspend fun introduce(profileId: String) {
+        val profile = holder.state.value.profile(profileId) ?: return
+        if (profile.announced || profile.access !is Access.OnDevice) return
+        val picture = publicPicture(profile)
+        val now = platform.now()
+        val shown = announce(sign(profile, Events.profile(profile.name, picture, profile.lightning, now)))
+        announce(sign(profile, Events.relays(config.homeRelays, now)))
+        if (shown && (picture != null || profile.pictureFile == null)) holder.update { s -> s.profile(profileId)?.let { s.withProfile(it.copy(announced = true)) } ?: s }
     }
 
     /** A fresh proof when there is none, when it is someone else's, or when it runs out within 30 days. */

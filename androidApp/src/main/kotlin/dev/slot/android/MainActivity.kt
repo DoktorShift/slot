@@ -124,6 +124,7 @@ class MainActivity : ComponentActivity() {
 private class AndroidHost(private val window: MainActivity) : Host {
     override val version: String = window.packageManager.getPackageInfo(window.packageName, 0).versionName ?: "dev"
     override val hasShareSheet = true
+    override val carriesOn = true
 
     override suspend fun pick(what: Pick, several: Boolean): List<PickedFile> {
         val images = PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)

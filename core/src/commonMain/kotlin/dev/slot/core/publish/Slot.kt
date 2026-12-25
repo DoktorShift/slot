@@ -311,8 +311,9 @@ class Slot(
                 throw SealFailed(SealFailed.Reason.NotSigned)
             }
             onProgress(0.95f)
+            val block = if (Versions.way(history) == Naming.Block) catalog.block() else null
             val draft = Draft(
-                stored, intake.file.name, facts.kind, Versions.free(final.versionName, final.versionCode, history), final.versionCode,
+                stored, intake.file.name, facts.kind, Versions.propose(final.versionName, final.versionCode, history, now, block), final.versionCode,
                 final.minSdk, final.targetSdk, final.abis, final.permissions, verified, final.signature.ancestorHashes,
                 raisedFrom = facts.versionCode.takeIf { raise != null }, sealed = !alreadySealed, hints = if (alreadySealed) emptySet() else facts.hints,
                 notes = intake.existing?.draft?.notes.orEmpty(), addedAt = now,
@@ -420,7 +421,7 @@ class Slot(
     suspend fun editVersion(id: String, name: String) = update { s ->
         val a = s.app(id)
         val draft = a?.draft
-        if (draft == null || name.isBlank() || a.job?.finished == false || Versions.taken(name, draft.versionCode, a.releases)) s else s.withApp(a.copy(draft = draft.copy(versionName = Versions.clean(name))))
+        if (draft == null || name.isBlank() || a.job?.finished == false || Versions.taken(name, draft.versionCode, a.releases)) s else s.withApp(a.copy(draft = draft.copy(versionName = Versions.clean(name).trim())))
     }
 
     suspend fun editSetup(id: String, change: (SetupNote) -> SetupNote) = update { s -> s.app(id)?.let { s.withApp(it.copy(setup = change(it.setup))) } ?: s }
@@ -463,7 +464,7 @@ class Slot(
         store(connected)
         val profile = Profile(
             connected.publicKey, name?.trim() ?: public?.name.orEmpty(), public?.picture, image?.name, access = connected.access,
-            lightning = public?.lightning.orEmpty(), announced = name == null, createdAt = platform.now(),
+            lightning = public?.lightning.orEmpty(), announced = name == null, createdAt = platform.now(), made = name != null,
         )
         update { it.withProfile(profile).copy(recovery = it.recovery.changed()) }
         return profile
@@ -786,9 +787,14 @@ class Slot(
 
     suspend fun markAsked(profileId: String) = update { s -> s.profile(profileId)?.let { s.withProfile(it.copy(admission = it.admission.copy(door = Door.Closed, askedAt = platform.now()))) } ?: s }
 
+    /** Lets the store's people see who is asking. Called when the person opens their request, never before. */
+    fun introduce(profileId: String) {
+        scope.launch { quietly { publisher.introduce(profileId) } }
+    }
+
     /** The request a person at the store reads. English, because the team works in English. */
     fun accessRequest(app: SlotApp, profile: Profile): Pair<String, String> {
-        val title = "Request: allow ${profile.name} to publish ${app.listing.name}"
+        val title = "Request: allow ${profile.name} to publish ${app.listing.name} (${app.id})"
         val body = buildString {
             appendLine("Hi Zapstore team,")
             appendLine()
@@ -799,6 +805,8 @@ class Slot(
             appendLine("- App ID: `${app.id}`")
             appendLine("- Publisher: ${profile.name}")
             appendLine("- Public key: `${profile.id.hexToBytes().toNpub()}`")
+            // Zapstore asks about empty and unknown profiles, so the answer is already there.
+            if (profile.made) appendLine("- About this profile: new, made for publishing my apps")
             app.draft?.certificate?.let { appendLine("- Signing certificate (SHA-256): `$it`") }
             if (app.listing.sourceCode.isNotBlank()) appendLine("- Source code: ${app.listing.sourceCode}")
             if (app.listing.website.isNotBlank()) appendLine("- Website: ${app.listing.website}")
@@ -807,6 +815,9 @@ class Slot(
         }
         return title to body
     }
+
+    /** The requests this person has sent. A second one for the same thing would only cost the team time. */
+    val myRequests: String get() = config.requestPage.removeSuffix("/new") + "?q=" + "is:issue author:@me".encodeURLParameter()
 
     fun requestLink(request: Pair<String, String>) = "${config.requestPage}?title=${request.first.encodeURLParameter()}&body=${request.second.encodeURLParameter()}"
 

@@ -22,9 +22,9 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import dev.slot.core.model.Checked
 import dev.slot.core.model.JobKind
+import dev.slot.core.model.Profile
 import dev.slot.core.model.SlotApp
 import dev.slot.core.model.SlotState
-import dev.slot.core.model.Trouble
 import dev.slot.core.publish.LoadNotice
 import dev.slot.core.publish.Search
 import dev.slot.ui.res.*
@@ -97,7 +97,7 @@ private fun Apps(state: SlotState) {
         }
         if (open.isNotEmpty() || state.checked.isNotEmpty()) Group(title = s(Res.string.home_begun).takeIf { out.isNotEmpty() }) {
             for (c in state.checked.sortedByDescending { it.addedAt }) CheckedRow(c, state)
-            for (a in open) AppRow(a)
+            for (a in open) AppRow(a, state)
         }
         for ((owner, apps) in owners) Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             if (owners.size > 1) state.profile(owner)?.let { p ->
@@ -106,7 +106,7 @@ private fun Apps(state: SlotState) {
                     Text(p.name.ifBlank { s(Res.string.unnamed) }, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
-            Group { for (a in apps) AppRow(a) }
+            Group { for (a in apps) AppRow(a, state) }
         }
     }
 }
@@ -122,29 +122,31 @@ private fun CheckedRow(c: Checked, state: SlotState) {
 }
 
 @Composable
-private fun AppRow(a: SlotApp) {
+private fun AppRow(a: SlotApp, state: SlotState) {
     val ui = LocalUi.current
-    Entry(a.name, picture = { AppIcon(a.icon(), a.name, a.id, 52.dp) }, note = { Status(where(a), status(a).second) }, onClick = { ui.openApp(a) })
+    val p = state.profile(a.profileId)
+    Entry(a.name, picture = { AppIcon(a.icon(), a.name, a.id, 52.dp) }, note = { Status(where(a, p), status(a, p).second) }, onClick = { ui.openApp(a) })
 }
 
 /** Where an app stands, as a sentence: which version is live, on its way or ready. */
 @Composable
-fun where(a: SlotApp): String {
+fun where(a: SlotApp, p: Profile?): String {
     val job = a.job
-    val live = a.live?.versionName
-    val next = job?.release?.versionName ?: a.draft?.versionName
+    val live = a.live?.versionName?.let { spoken(it) }
+    val next = (job?.release?.versionName ?: a.draft?.versionName)?.let { spoken(it) }
     return when {
         job?.finished == true && job.kind != JobKind.Removal -> live?.let { s(Res.string.version_card_live, it) } ?: s(Res.string.status_live)
-        job != null && job.trouble != Trouble.NotAdmitted && job.trouble?.needsPerson != true -> if (job.kind == JobKind.Release && next != null) s(Res.string.home_moving, next) else s(Res.string.status_working)
-        job != null || a.missing || a.removed -> s(status(a).first)
+        job != null && !a.atDoor(p) && job.trouble?.needsPerson != true -> if (job.kind == JobKind.Release && next != null) s(Res.string.home_moving, next) else s(Res.string.status_working)
+        job != null || a.missing || a.removed -> s(status(a, p).first)
         a.draft != null -> if (a.isPublished) s(Res.string.home_ready, next.orEmpty()) else s(Res.string.version_unfinished)
         else -> live?.let { s(Res.string.version_card_live, it) } ?: s(Res.string.status_live)
     }
 }
 
-fun status(a: SlotApp) = when {
+/** The same in a few words. Waiting only means waiting once the person has asked. */
+fun status(a: SlotApp, p: Profile?) = when {
     a.job?.finished == true && a.job?.kind != JobKind.Removal -> Res.string.status_live to Tone.Good
-    a.job?.trouble == Trouble.NotAdmitted -> Res.string.status_waiting to Tone.Warn
+    a.atDoor(p) -> if (p?.admission?.askedAt == null) Res.string.status_ask to Tone.Warn else Res.string.status_waiting to Tone.Neutral
     a.job?.trouble?.needsPerson == true -> Res.string.status_attention to Tone.Bad
     a.job != null && a.job?.finished == false -> Res.string.status_working to Tone.Neutral
     a.missing -> Res.string.status_missing to Tone.Warn

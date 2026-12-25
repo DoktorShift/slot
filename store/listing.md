@@ -19,7 +19,8 @@ You made an Android app, maybe with an AI tool, maybe line by line. slot takes t
 - Choose the file your app tool gave you. slot checks it and tells you in plain words if something is missing
 - Add a sentence and a few pictures, then press publish
 - See which version is live, which came before and what comes next
-- Bring out an update by adding the new file. slot counts the version up for you
+- Bring out an update by adding the new file and saying what changed
+- Name your versions the way you like: 1, 2, 3, the month, cities from A to Z or the Bitcoin block. slot shows you how
 
 **Your app stays yours**
 
@@ -74,7 +75,8 @@ Du hast eine Android-App gebaut, vielleicht mit einem KI-Werkzeug, vielleicht Ze
 - Wähle die Datei, die du von deinem App-Werkzeug bekommen hast. slot prüft sie und sagt dir in klaren Worten, wenn etwas fehlt
 - Schreib einen Satz dazu, füge ein paar Bilder hinzu und veröffentliche
 - Sieh, welche Version live ist, welche davor kamen und was als Nächstes kommt
-- Für ein Update fügst du einfach die neue Datei hinzu. slot zählt die Version für dich hoch
+- Für ein Update fügst du einfach die neue Datei hinzu und sagst, was neu ist
+- Nenn deine Versionen, wie du magst: 1, 2, 3, nach dem Monat, mit Städten von A bis Z oder nach dem Bitcoin-Block. slot zeigt dir, wie
 
 **Deine App bleibt deine**
 

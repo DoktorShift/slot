@@ -47,8 +47,8 @@ def palette():
     kit.material("base", kit.PARCEL_DARK, 0.7)
 
 
-def felt(density=1.0):
-    """Covers everything woollen with very short, matted fibres."""
+def felt(density=1.0, bends=3):
+    """Covers everything woollen with very short, matted fibres. Each more in bends doubles the memory it takes."""
     todo = []
     for o in list(bpy.context.scene.objects):
         mats = [m.name for m in getattr(o.data, "materials", []) if m] if o.data else []
@@ -79,7 +79,7 @@ def felt(density=1.0):
         st.count = int(surface * per_area * 55 * density)
         st.hair_length = length
         st.hair_step = 3
-        st.render_step = 3
+        st.render_step = bends
         st.display_step = 2
         st.child_type = "SIMPLE"
         st.child_percent = 0

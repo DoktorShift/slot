@@ -69,8 +69,8 @@ fun Lead(text: String, modifier: Modifier = Modifier, align: TextAlign = TextAli
     Text(text, modifier.widthIn(max = 560.dp), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = align)
 
 @Composable
-fun Note(text: String, modifier: Modifier = Modifier, color: Color = MaterialTheme.colorScheme.onSurfaceVariant) =
-    Text(text, modifier.widthIn(max = 560.dp), style = MaterialTheme.typography.bodySmall, color = color)
+fun Note(text: String, modifier: Modifier = Modifier, color: Color = MaterialTheme.colorScheme.onSurfaceVariant, align: TextAlign = TextAlign.Start) =
+    Text(text, modifier.widthIn(max = 560.dp), style = MaterialTheme.typography.bodySmall, color = color, textAlign = align)
 
 @Composable
 fun Heading(text: String, modifier: Modifier = Modifier) = Text(text, modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
@@ -94,13 +94,20 @@ fun Actions(modifier: Modifier = Modifier, centered: Boolean = false, content: @
 @Composable
 private fun Modifier.stretch() = if (LocalStretch.current) fillMaxWidth() else this
 
+/** True in the bar at the top of a wide page, where buttons are as flat as the bar allows. */
+val LocalToolbar = compositionLocalOf { false }
+
+/** A thumb needs more room than a pointer. */
+@Composable
+private fun tall(phone: Dp, wide: Dp) = if (LocalToolbar.current) 40.dp else if (LocalCompact.current) phone else wide
+
 @Composable
 fun Primary(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, busy: Boolean = false, icon: ImageVector? = null, danger: Boolean = false) {
     val c = MaterialTheme.colorScheme
     Button(
-        onClick = { if (!busy) onClick() }, shapes = ButtonDefaults.shapes(), enabled = enabled, modifier = modifier.stretch().heightIn(min = 54.dp),
+        onClick = { if (!busy) onClick() }, shapes = ButtonDefaults.shapes(), enabled = enabled, modifier = modifier.stretch().heightIn(min = tall(56.dp, 48.dp)),
         colors = if (danger) ButtonDefaults.buttonColors(c.error, c.onError) else ButtonDefaults.buttonColors(),
-        contentPadding = PaddingValues(horizontal = 26.dp, vertical = 14.dp),
+        contentPadding = if (LocalToolbar.current) PaddingValues(horizontal = 18.dp, vertical = 8.dp) else PaddingValues(horizontal = 26.dp, vertical = 12.dp),
     ) {
         if (busy) { LoadingIndicator(Modifier.size(26.dp), color = if (danger) c.onError else c.onPrimary); Spacer(Modifier.width(10.dp)) }
         else if (icon != null) { Icon(icon, null, Modifier.size(20.dp)); Spacer(Modifier.width(10.dp)) }
@@ -109,13 +116,14 @@ fun Primary(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, en
 }
 
 @Composable
-fun Secondary(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, icon: ImageVector? = null) {
+fun Secondary(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, icon: ImageVector? = null, busy: Boolean = false) {
     Button(
-        onClick, shapes = ButtonDefaults.shapes(), enabled = enabled, modifier = modifier.stretch().heightIn(min = 50.dp), elevation = null,
+        { if (!busy) onClick() }, shapes = ButtonDefaults.shapes(), enabled = enabled, modifier = modifier.stretch().heightIn(min = tall(52.dp, 48.dp)), elevation = null,
         colors = ButtonDefaults.buttonColors(MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.colorScheme.onSecondaryContainer),
-        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 12.dp),
+        contentPadding = PaddingValues(horizontal = if (LocalToolbar.current) 14.dp else 18.dp, vertical = 8.dp),
     ) {
-        if (icon != null) { Icon(icon, null, Modifier.size(19.dp)); Spacer(Modifier.width(9.dp)) }
+        if (busy) { LoadingIndicator(Modifier.size(24.dp), color = MaterialTheme.colorScheme.onSecondaryContainer); Spacer(Modifier.width(9.dp)) }
+        else if (icon != null) { Icon(icon, null, Modifier.size(19.dp)); Spacer(Modifier.width(9.dp)) }
         Text(text, style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center)
     }
 }
@@ -125,13 +133,36 @@ val Flush = Modifier.offset(x = (-12).dp)
 
 class Item(val text: String, val icon: ImageVector? = null, val danger: Boolean = false, val onClick: () -> Unit)
 
+/** An icon that does something. With a pointer it says what, before one has to try. */
+@Composable
+fun IconAction(icon: ImageVector, label: String, modifier: Modifier = Modifier, size: Dp = 22.dp, onClick: () -> Unit) {
+    val button: @Composable () -> Unit = { IconButton(onClick, modifier) { Icon(icon, label, Modifier.size(size)) } }
+    if (LocalCompact.current) button()
+    else TooltipBox(TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Below), { PlainTooltip { Text(label, style = MaterialTheme.typography.labelMedium) } }, rememberTooltipState(), content = button)
+}
+
+/** What one does most with a thing, right below its name: a picture with a word, in equal parts. */
+@Composable
+fun Shortcuts(items: List<Item>) = Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
+    val c = MaterialTheme.colorScheme
+    // With large letters two stand beside each other, so that no word is cut.
+    for (row in items.chunked(if (LocalDensity.current.fontScale > 1.2f) 2 else 4)) Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), Arrangement.spacedBy(8.dp)) {
+        for (i in row) Surface(i.onClick, Modifier.weight(1f).fillMaxHeight().heightIn(min = 68.dp), shape = MaterialTheme.shapes.medium, color = c.secondaryContainer, contentColor = c.onSecondaryContainer) {
+            Column(Modifier.padding(horizontal = 4.dp, vertical = 11.dp), Arrangement.spacedBy(5.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
+                i.icon?.let { Icon(it, null, Modifier.size(22.dp)) }
+                Text(i.text, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+    }
+}
+
 /** What is needed now and then, out of the way behind three dots. */
 @Composable
 fun More(items: List<Item>) {
     if (items.isEmpty()) return
     var open by remember { mutableStateOf(false) }
     Box {
-        IconButton({ open = true }) { Icon(Icons.More, s(Res.string.more), Modifier.size(22.dp)) }
+        IconAction(Icons.More, s(Res.string.more)) { open = true }
         DropdownMenu(open, { open = false }, shape = MaterialTheme.shapes.medium, containerColor = LocalExtra.current.sheet) {
             for (i in items) {
                 val color = if (i.danger) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
@@ -180,7 +211,7 @@ enum class Tone { Neutral, Good, Warn, Bad }
 @Composable
 fun Mark(tone: Tone, size: Dp = 9.dp) {
     val x = LocalExtra.current
-    if (tone == Tone.Neutral) Box(Modifier.size(size).border(size / 4.5f, x.rope, CircleShape))
+    if (tone == Tone.Neutral) Box(Modifier.size(size).border(size / 4.5f, x.ropeShade, CircleShape))
     else Box(Modifier.size(size).background(when (tone) { Tone.Good -> x.good; Tone.Warn -> x.warn; else -> MaterialTheme.colorScheme.error }, CircleShape))
 }
 
@@ -274,14 +305,15 @@ fun <T> Options(options: List<Option<T>>, chosen: T?, onChoose: (T) -> Unit, mod
 fun Field(
     value: String, onChange: (String) -> Unit, label: String, modifier: Modifier = Modifier, hint: String? = null, lines: Int = 1, secret: Boolean = false,
     error: String? = null, keyboard: KeyboardType = KeyboardType.Text, last: Boolean = false, onDone: () -> Unit = {}, enabled: Boolean = true,
-    caps: KeyboardCapitalization = KeyboardCapitalization.Sentences, fill: ContentType? = null,
+    caps: KeyboardCapitalization = KeyboardCapitalization.Sentences, fill: ContentType? = null, prefix: String? = null,
 ) {
     var shown by remember { mutableStateOf(false) }
     Column(modifier) {
         Text(label, Modifier.padding(bottom = 7.dp), style = MaterialTheme.typography.titleSmall)
         OutlinedTextField(
             value, onChange, Modifier.fillMaxWidth().semantics { contentDescription = label; fill?.let { contentType = it } }, enabled = enabled, isError = error != null,
-            placeholder = hint?.let { { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.outline) } },
+            placeholder = hint?.let { { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.86f)) } },
+            prefix = prefix?.let { { Text("$it ", Modifier.widthIn(max = 150.dp), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis) } },
             supportingText = error?.let { { Text(it, style = MaterialTheme.typography.bodySmall) } },
             singleLine = lines == 1, minLines = lines, maxLines = if (lines == 1) 1 else 10, shape = MaterialTheme.shapes.small, textStyle = MaterialTheme.typography.bodyLarge,
             visualTransformation = if (secret && !shown) PasswordVisualTransformation() else VisualTransformation.None,
@@ -376,10 +408,17 @@ fun Dialog(title: String, onClose: () -> Unit, action: String? = null, onAction:
     if (LocalCompact.current && !danger) {
         val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
         ModalBottomSheet(onClose, sheetState = sheet, containerColor = MaterialTheme.colorScheme.surface, contentColor = MaterialTheme.colorScheme.onSurface) {
-            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).imePadding().padding(horizontal = 20.dp).padding(bottom = 20.dp), Arrangement.spacedBy(18.dp)) {
-                Title(title)
-                content()
-                if (action != null) Actions { Primary(action, onAction, enabled = enabled, busy = busy) }
+            val scroll = rememberScrollState()
+            Column(Modifier.fillMaxWidth().imePadding()) {
+                Column(Modifier.weight(1f, fill = false).verticalScroll(scroll).padding(horizontal = 20.dp).padding(bottom = 20.dp), Arrangement.spacedBy(18.dp)) {
+                    Title(title)
+                    content()
+                }
+                // What ends the sheet stays in reach, however long the rest is.
+                if (action != null) {
+                    if (scroll.canScrollForward) Line()
+                    Box(Modifier.padding(horizontal = 20.dp, vertical = 12.dp)) { Actions { Primary(action, onAction, enabled = enabled, busy = busy) } }
+                }
             }
         }
     } else ModalWindow(onDismissRequest = onClose, properties = DialogProperties()) {
