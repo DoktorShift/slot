@@ -1,12 +1,14 @@
 {
+  "id": "slot",
   "name": "slot",
   "short_name": "slot",
   "description": "Publish your Android app and keep it up to date.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#FAFBF8",
-  "theme_color": "#FAFBF8",
+  "categories": ["developer", "productivity", "utilities"],
+  "background_color": "#F3F6F0",
+  "theme_color": "#F3F6F0",
   "icons": [
     { "src": "Slot-192.png", "sizes": "192x192", "type": "image/png" },
     { "src": "Slot-512.png", "sizes": "512x512", "type": "image/png" }

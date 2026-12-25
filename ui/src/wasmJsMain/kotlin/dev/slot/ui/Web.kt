@@ -49,11 +49,12 @@ actual fun Modifier.fileDrop(onHover: (Boolean) -> Unit, onFiles: (List<PickedFi
 private fun date(seconds: Double, locale: String): String = js("new Date(seconds * 1000).toLocaleDateString(locale, {day: 'numeric', month: 'short', year: 'numeric'})")
 actual fun formatDate(epochSeconds: Long, locale: String): String = date(epochSeconds.toDouble(), locale)
 
-private fun onPop(f: () -> Unit): JsAny = js("{ const h = () => f(); history.pushState({slot: 1}, ''); addEventListener('popstate', h); return () => removeEventListener('popstate', h); }")
+// Every step back uses up one entry of the browser's history, so a new one is put there while there is still a way back.
+private fun onPop(f: () -> Boolean): JsAny = js("{ const h = () => { if (f()) history.pushState({slot: 1}, ''); }; history.pushState({slot: 1}, ''); addEventListener('popstate', h); return () => removeEventListener('popstate', h); }")
 
 /** The browser's back button goes back inside slot, as people expect. */
 @Composable
-actual fun BackPress(enabled: Boolean, onBack: () -> Unit) {
+actual fun BackPress(enabled: Boolean, onPreview: suspend (Float) -> Unit, onCancel: () -> Unit, onBack: () -> Boolean) {
     val back by rememberUpdatedState(onBack)
     DisposableEffect(enabled) {
         val stop = if (enabled) onPop { back() } else null
@@ -101,7 +102,7 @@ class WebHost(override val version: String) : Host {
     }
 
     override suspend fun save(name: String, bytes: ByteArray): Boolean { download(name, bytes.toInt8Array()); return true }
-    override fun open(url: String) = openTab(url)
+    override fun open(url: String): Boolean { openTab(url); return true }
     override fun share(text: String) = shareText(text)
     override fun copy(text: String, secret: Boolean) = copyText(text)
     override suspend fun paste(): String? = pasteText().await<JsString?>()?.toString()

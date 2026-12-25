@@ -111,9 +111,9 @@ object Events {
         kind(Kinds.APP)
     }
 
-    /** Permission to upload exactly these files to the given servers, for one hour. */
-    fun uploadAuth(hashes: List<String>, servers: List<String>, now: Long): EventTemplate<BlossomAuthorizationEvent> =
-        BlossomAuthorizationEvent.build("upload", "Upload files with slot", servers = servers, expiration = now + 3600, createdAt = now) {
+    /** Permission to upload exactly these files to the given servers, for one hour unless it [lasts] longer. */
+    fun uploadAuth(hashes: List<String>, servers: List<String>, now: Long, lasts: Long = 3600): EventTemplate<BlossomAuthorizationEvent> =
+        BlossomAuthorizationEvent.build("upload", "Upload files with slot", servers = servers, expiration = now + lasts, createdAt = now) {
             hashes.distinct().forEach { add(BlossomHashTag.assemble(it)) }
         }
 

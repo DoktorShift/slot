@@ -17,6 +17,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.autofill.ContentType
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.vitorpamplona.crypto.random.RandomInstance
@@ -46,7 +49,7 @@ fun suggestPassword(): String {
 
 /** Makes the one file that brings everything back. After the first time it takes a single click. */
 @Composable
-fun ColumnScope.RecoverySaver(state: SlotState, onLater: (() -> Unit)? = null, onSaved: () -> Unit) {
+fun RecoverySaver(state: SlotState, onLater: (() -> Unit)? = null, onSaved: () -> Unit) {
     val ui = LocalUi.current
     val known by produceState<String?>(null) { value = ui.slot.recoveryPassword() }
     var password by remember { mutableStateOf("") }
@@ -74,19 +77,23 @@ fun ColumnScope.RecoverySaver(state: SlotState, onLater: (() -> Unit)? = null, o
             }
         }
     }
+    Page(width = 600.dp, barTitle = s(Res.string.step_recovery_title), action = {
+        Actions {
+            Primary(s(Res.string.recovery_save), ::save, enabled = ready, busy = busy, icon = Icons.Save)
+            onLater?.let { Quiet(s(Res.string.not_now), it) }
+        }
+    }) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) { Title(s(Res.string.step_recovery_title)); Lead(s(Res.string.step_recovery_body)) }
     if (known == null) {
-        Field(password, { password = it; suggested = false }, s(Res.string.recovery_password), hint = s(Res.string.recovery_password_hint), secret = !suggested)
-        if (suggested) Note(s(Res.string.recovery_suggest_note))
-        else Field(repeat, { repeat = it }, s(Res.string.recovery_repeat), secret = true, last = true, onDone = ::save, error = if (repeat.isNotEmpty() && repeat != password && repeat.length >= password.length) s(Res.string.recovery_mismatch) else null)
-    }
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Primary(s(Res.string.recovery_save), ::save, enabled = ready, busy = busy, icon = Icons.Save)
-        if (known == null && !suggested) Quiet(s(Res.string.recovery_suggest), { suggestPassword().let { password = it; repeat = it }; suggested = true })
-        if (suggested) Quiet(s(Res.string.copy), { ui.copy(password, secret = true) })
-        onLater?.let { Quiet(s(Res.string.not_now), it) }
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Field(password, { password = it; suggested = false }, s(Res.string.recovery_password), hint = s(Res.string.recovery_password_hint), secret = !suggested, fill = ContentType.NewPassword)
+            if (suggested) { Note(s(Res.string.recovery_suggest_note)); Quiet(s(Res.string.copy), { ui.copy(password, secret = true) }, Flush) }
+            else Quiet(s(Res.string.recovery_suggest), { suggestPassword().let { password = it; repeat = it }; suggested = true }, Flush)
+        }
+        if (!suggested) Field(repeat, { repeat = it }, s(Res.string.recovery_repeat), secret = true, last = true, onDone = ::save, fill = ContentType.NewPassword, error = if (repeat.isNotEmpty() && repeat != password && repeat.length >= password.length) s(Res.string.recovery_mismatch) else null)
     }
     if (!why) Quiet(s(Res.string.recovery_why), { why = true }, Flush) else Lead(s(Res.string.recovery_why_body))
+    }
 }
 
 /** Asks for a new password twice. */
@@ -140,14 +147,16 @@ fun RestoreScreen(given: PickedFile?) {
             }
         }
     }
-    Page(width = 560.dp) {
+    Page(width = 560.dp, barTitle = s(Res.string.restore_title), action = {
+        Actions {
+            if (file == null) Primary(s(Res.string.choose_file), { ui.run { file = ui.host.pick(Pick.Recovery).firstOrNull() } })
+            else Primary(s(Res.string.restore_action), ::open, enabled = password.isNotEmpty(), busy = busy)
+        }
+    }) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) { Title(s(Res.string.restore_title)); Lead(s(Res.string.restore_body)) }
-        val f = file
-        if (f == null) Primary(s(Res.string.choose_file), { ui.run { file = ui.host.pick(Pick.Recovery).firstOrNull() } })
-        else {
+        file?.let { f ->
             Text(f.name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.MiddleEllipsis)
-            Field(password, { password = it; error = null }, s(Res.string.key_password), secret = true, last = true, onDone = ::open, error = error?.let { s(it) })
-            Primary(s(Res.string.restore_action), ::open, enabled = password.isNotEmpty(), busy = busy)
+            Field(password, { password = it; error = null }, s(Res.string.key_password), secret = true, last = true, onDone = ::open, error = error?.let { s(it) }, fill = ContentType.Password)
         }
     }
 }
@@ -157,40 +166,37 @@ fun SettingsScreen(state: SlotState) {
     val ui = LocalUi.current
     val set = state.settings
     var licenses by remember { mutableStateOf(false) }
+    val feel = LocalHapticFeedback.current
     Page(title = s(Res.string.settings), back = false) {
-        Card(Modifier.fillMaxWidth()) {
-            Heading(s(Res.string.recovery), Modifier.padding(bottom = 4.dp))
+        Group(title = s(Res.string.recovery)) {
             val r = state.recovery
             val at = r.savedAt
-            when {
-                r.secretsVersion == 0 -> Fact(Icons.Info, s(Res.string.recovery_none))
-                at == null -> Fact(Icons.Alert, s(Res.string.recovery_none), Tone.Warn)
-                r.current -> Fact(Icons.Check, s(Res.string.recovery_current, formatDate(at, ui.host.locale())), Tone.Good)
-                else -> Fact(Icons.Alert, s(Res.string.recovery_outdated), Tone.Warn)
+            val (text, tone) = when {
+                r.secretsVersion == 0 || at == null -> s(Res.string.recovery_none) to if (r.secretsVersion == 0) Tone.Neutral else Tone.Warn
+                r.current -> s(Res.string.recovery_current, formatDate(at, ui.host.locale())) to Tone.Good
+                else -> s(Res.string.recovery_outdated) to Tone.Warn
             }
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (r.secretsVersion > 0) Secondary(s(Res.string.recovery_save), { ui.nav.go(Route.SaveRecovery) }, icon = Icons.Save)
-                Quiet(s(Res.string.open_recovery), ui::openRecovery)
+            if (r.secretsVersion > 0) Entry(s(Res.string.recovery_save), icon = Icons.Save, note = { Status(text, tone) }, onClick = { ui.nav.go(Route.SaveRecovery) }) else Cell { Status(text, tone) }
+            Entry(s(Res.string.open_recovery), icon = Icons.File, onClick = ui::openRecovery)
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(s(Res.string.theme), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Options(listOf(Option(Theme.System, s(Res.string.theme_system)), Option(Theme.Light, s(Res.string.theme_light)), Option(Theme.Dark, s(Res.string.theme_dark))), set.theme, { t -> ui.run { ui.slot.setSettings(set.copy(theme = t)) } })
+            Group {
+                Entry(s(Res.string.reduce_motion), onClick = {
+                    feel.performHapticFeedback(if (set.reduceMotion) HapticFeedbackType.ToggleOff else HapticFeedbackType.ToggleOn)
+                    ui.run { ui.slot.setSettings(set.copy(reduceMotion = !set.reduceMotion)) }
+                }, trailing = { Switch(set.reduceMotion, null) })
             }
         }
-        Card(Modifier.fillMaxWidth()) {
-            Heading(s(Res.string.theme), Modifier.padding(bottom = 10.dp))
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                for ((t, text) in listOf(Theme.System to Res.string.theme_system, Theme.Light to Res.string.theme_light, Theme.Dark to Res.string.theme_dark)) {
-                    androidx.compose.material3.FilterChip(set.theme == t, { ui.run { ui.slot.setSettings(set.copy(theme = t)) } }, { Text(s(text), Modifier.padding(vertical = 8.dp), style = MaterialTheme.typography.labelLarge) }, shape = MaterialTheme.shapes.small)
-                }
-            }
-            Entry(s(Res.string.reduce_motion), onClick = { ui.run { ui.slot.setSettings(set.copy(reduceMotion = !set.reduceMotion)) } }, trailing = { Switch(set.reduceMotion, null) })
+        Group(title = s(Res.string.about)) {
+            Cell { Text(s(Res.string.about_body, ui.host.version), style = MaterialTheme.typography.bodyMedium) }
+            Cell { Fact(Icons.Seal, s(if (ui.slot.platform.vault.systemProtected) Res.string.vault_note else Res.string.vault_fallback), if (ui.slot.platform.vault.systemProtected) Tone.Neutral else Tone.Warn) }
+            Entry(s(Res.string.licenses), onClick = { licenses = true })
         }
-        Card(Modifier.fillMaxWidth()) {
-            Heading(s(Res.string.about), Modifier.padding(bottom = 4.dp))
-            Text(s(Res.string.about_body, ui.host.version), style = MaterialTheme.typography.bodyMedium)
-            Fact(Icons.Seal, s(if (ui.slot.platform.vault.systemProtected) Res.string.vault_note else Res.string.vault_fallback), if (ui.slot.platform.vault.systemProtected) Tone.Neutral else Tone.Warn)
-            Quiet(s(Res.string.licenses), { licenses = !licenses }, Flush)
-            if (licenses) {
-                val text by produceState("") { value = runCatching { Res.readBytes("files/licenses.txt").decodeToString() }.getOrDefault("") }
-                Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        }
+    }
+    if (licenses) Dialog(s(Res.string.licenses), { licenses = false }) {
+        val text by produceState("") { value = runCatching { Res.readBytes("files/licenses.txt").decodeToString() }.getOrDefault("") }
+        Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }

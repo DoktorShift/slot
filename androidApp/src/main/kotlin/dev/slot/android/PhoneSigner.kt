@@ -100,5 +100,5 @@ class PhoneSigner(private val context: Context) : DeviceSigner {
         is SignerResult.RequestAddressed.ReceivedButCouldNotParseEventFromResult, is SignerResult.RequestAddressed.ReceivedButCouldNotVerifyResultingEvent -> throw SignerProblem(SignerProblem.Kind.WrongIdentity)
     }
 
-    private companion object { const val PATIENCE = 120_000L }
+    private companion object { const val PATIENCE = 10 * 60_000L }
 }

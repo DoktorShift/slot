@@ -9,3 +9,4 @@ local.properties
 *.p12
 *.slotrecovery
 .env
+__pycache__/

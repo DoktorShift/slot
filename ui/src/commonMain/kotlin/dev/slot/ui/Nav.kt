@@ -1,8 +1,9 @@
 package dev.slot.ui
 
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import dev.slot.core.platform.PickedFile
 
@@ -25,40 +26,47 @@ sealed interface Route {
     data object Settings : Route
 }
 
+/** The three places the bar at the bottom of a phone leads to. */
+val Route.isTop: Boolean get() = this == Route.Home || this == Route.Profiles || this == Route.Settings
+
+/** One visit to a route. What was scrolled or opened there is remembered under its [id]. */
+class Place(val route: Route, val id: Int, val depth: Int)
+
+/** False for a page that only shows through during a back gesture or a transition. Such a page never navigates. */
+val LocalActive = compositionLocalOf { true }
+
 class Navigator {
-    private val stack = mutableStateListOf<Route>(Route.Home)
-    val current: Route get() = stack.last()
+    private val stack = mutableStateListOf(Place(Route.Home, 0, 0))
+    private var visits = 0
+    val place: Place get() = stack.last()
+    val previous: Place? get() = stack.getOrNull(stack.size - 2)
+    val current: Route get() = place.route
     val canGoBack: Boolean get() = stack.size > 1
 
-    /** Decides the direction of the transition. */
-    var forward by mutableStateOf(true)
+    /** Counts presses on the place one is at already, which take a page back to its top. */
+    var again by mutableIntStateOf(0)
         private set
 
+    // The top places are always the same visit, so switching between them keeps where one was.
+    private fun visit(r: Route, depth: Int) = Place(r, when (r) { Route.Home -> 0; Route.Profiles -> -1; Route.Settings -> -2; else -> ++visits }, depth)
+
     fun go(r: Route) {
-        if (r == current) return
-        forward = true
-        stack.add(r)
+        if (r != current) stack.add(visit(r, stack.size))
     }
 
     /** Replaces the current step, so that going back doesn't reopen a finished one. */
     fun swap(r: Route) {
-        forward = true
-        stack[stack.lastIndex] = r
+        stack[stack.lastIndex] = visit(r, stack.lastIndex)
     }
 
     /** Switches to a top-level place. Its only way back is home. */
     fun root(r: Route) {
-        if (r == current) return
-        forward = true
-        stack.clear()
-        stack.add(Route.Home)
-        if (r != Route.Home) stack.add(r)
+        if (r == current) { again++; return }
+        while (stack.size > 1) stack.removeAt(stack.lastIndex)
+        if (r != Route.Home) stack.add(visit(r, 1))
     }
 
     fun back() {
-        if (stack.size > 1) {
-            forward = false
-            stack.removeAt(stack.lastIndex)
-        }
+        if (stack.size > 1) stack.removeAt(stack.lastIndex)
     }
 }

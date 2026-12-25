@@ -1,5 +1,6 @@
 package dev.slot.ui
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -7,7 +8,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearWavyProgressIndicator
@@ -15,6 +15,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -24,6 +25,15 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material3.Surface
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextOverflow
@@ -42,6 +52,7 @@ import dev.slot.core.publish.SealPlan
 import dev.slot.ui.res.*
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.StringResource
@@ -84,14 +95,13 @@ private fun explain(p: FileProblem) = when (p) {
 private fun Unusable(i: Intake.Unusable) {
     val ui = LocalUi.current
     val e = explain(i.problem)
-    Page(centered = true, width = 600.dp) {
+    Page(centered = true, width = 600.dp, action = { Actions { Primary(s(Res.string.choose_file), ui::addFile) } }) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(i.fileName, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.MiddleEllipsis)
             Title(s(e.title))
             Lead(s(e.body))
         }
         e.prompt?.let { Prompt(s(it)) }
-        Primary(s(Res.string.choose_file), ui::addFile)
     }
 }
 
@@ -99,9 +109,9 @@ private fun Unusable(i: Intake.Unusable) {
 @Composable
 fun Prompt(text: String) {
     val ui = LocalUi.current
-    Card(Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.surfaceContainerLow) {
+    Card(Modifier.fillMaxWidth()) {
         Text(text, style = MaterialTheme.typography.bodyMedium)
-        Secondary(s(Res.string.copy_prompt), { ui.copy(text) }, Modifier.padding(top = 14.dp), icon = Icons.Copy)
+        Actions(Modifier.padding(top = 14.dp)) { Secondary(s(Res.string.copy_prompt), { ui.copy(text) }, icon = Icons.Copy) }
     }
 }
 
@@ -138,12 +148,19 @@ private fun Recognised(i: Intake.Ready) {
     var used by remember { mutableStateOf<Boolean?>(null) }
     var opening by remember { mutableStateOf(false) }
 
+    // Someone who leaves here, or closes slot, finds the file again on the first page.
+    val useful = i.plan != SealPlan.Taken && i.needsBuild == null && (sealer != null || i.plan == SealPlan.Keep)
+    var settled by remember { mutableStateOf(false) }
+    LaunchedEffect(i) { delay(2_500); if (useful && !settled && progress == null) ui.slot.keep { ui.slot.hold(i) } }
+    DisposableEffect(i) { onDispose { if (useful && !settled) ui.slot.keep { ui.slot.hold(i) } } }
+
     fun go(key: SealSecret? = null) {
         if (progress != null) return
         progress = 0f
         ui.run {
             try {
                 val app = withContext(Dispatchers.Default) { ui.slot.accept(i, key) { p -> progress = p } }
+                settled = true
                 ui.nav.swap(Route.Setup(app.id))
             } finally {
                 progress = null
@@ -151,7 +168,8 @@ private fun Recognised(i: Intake.Ready) {
         }
     }
 
-    Page(width = 640.dp) {
+    val drop = if (useful && progress == null) listOf(Item(s(Res.string.discard), Icons.Trash, danger = true) { settled = true; ui.slot.keep { ui.slot.drop(f.packageId) }; ui.nav.root(Route.Home) }) else emptyList()
+    Page(width = 640.dp, barTitle = f.name, actions = { More(drop) }) {
         Row(horizontalArrangement = Arrangement.spacedBy(20.dp), verticalAlignment = Alignment.CenterVertically) {
             FileIcon(f, 84.dp)
             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -187,22 +205,22 @@ private fun Recognised(i: Intake.Ready) {
             i.needsBuild != null -> {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { Heading(s(Res.string.build_title)); Lead(s(Res.string.build_body)) }
                 Prompt(s(Res.string.build_prompt, i.needsBuild.toString()))
-                Primary(s(Res.string.choose_file), ui::addFile)
+                Actions { Primary(s(Res.string.choose_file), ui::addFile) }
             }
             i.plan == SealPlan.Keep -> Offer(s(Res.string.seal_keep_title), s(Res.string.seal_keep_body), s(Res.string.continue_)) { go() }
             i.plan == SealPlan.Reapply -> Offer(s(Res.string.seal_keep_title), s(Res.string.seal_reapply_body), s(Res.string.continue_)) { go() }
             i.plan == SealPlan.Create -> Offer(s(Res.string.seal_create_title), s(Res.string.seal_create_body), s(Res.string.seal_create_action)) { go() }
             i.plan == SealPlan.Ask -> {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { Heading(s(Res.string.seal_ask_title)); Lead(s(Res.string.seal_ask_body)) }
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Group {
                     Choice(used == false, s(Res.string.seal_ask_no), s(Res.string.seal_ask_no_note)) { used = false }
                     Choice(used == true, s(Res.string.seal_ask_yes), s(Res.string.seal_ask_yes_note)) { used = true }
                 }
-                Primary(if (used == true) s(Res.string.open_key) else s(Res.string.seal_create_action), { if (used == true) opening = true else go() }, enabled = used != null)
+                Actions { Primary(if (used == true) s(Res.string.open_key) else s(Res.string.seal_create_action), { if (used == true) opening = true else go() }, enabled = used != null) }
             }
             else -> {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { Heading(s(Res.string.seal_needed_title)); Lead(s(Res.string.seal_needed_body)) }
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Actions {
                     Primary(s(Res.string.open_recovery), ui::openRecovery)
                     Secondary(s(Res.string.open_key), { opening = true }, icon = Icons.Key)
                 }
@@ -215,7 +233,7 @@ private fun Recognised(i: Intake.Ready) {
 @Composable
 private fun Offer(title: String, body: String, action: String, go: () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { Heading(title); Lead(body) }
-    Primary(action, go)
+    Actions { Primary(action, go) }
 }
 
 @Composable
@@ -224,15 +242,20 @@ private fun Sealing(p: Float) = Column(Modifier.fillMaxWidth().padding(vertical 
     LinearWavyProgressIndicator({ p.coerceIn(0f, 1f) }, Modifier.fillMaxWidth())
 }
 
+/** One answer among several, as a row in a [Group]. */
 @Composable
-fun Choice(on: Boolean, title: String, note: String?, onClick: () -> Unit) = Card(
-    Modifier.fillMaxWidth(), color = if (on) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerLowest, onClick = onClick, padding = 15.dp,
-) {
-    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-        RadioButton(on, null)
-        Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.titleMedium)
-            note?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+fun Choice(on: Boolean, title: String, note: String?, picture: (@Composable () -> Unit)? = null, onClick: () -> Unit) {
+    val feel = LocalHapticFeedback.current
+    val c = MaterialTheme.colorScheme
+    val color by animateColorAsState(if (on) c.primaryContainer else LocalExtra.current.sheet)
+    Surface({ if (!on) feel.performHapticFeedback(HapticFeedbackType.SegmentTick); onClick() }, Modifier.fillMaxWidth().heightIn(min = 60.dp).semantics { selected = on; role = Role.RadioButton }, color = color, contentColor = if (on) c.onPrimaryContainer else c.onSurface, shape = RoundedCornerShape(5.dp)) {
+        Row(Modifier.padding(horizontal = 18.dp, vertical = 13.dp), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
+            picture?.invoke()
+            Column(Modifier.weight(1f), Arrangement.spacedBy(2.dp)) {
+                Text(title, style = MaterialTheme.typography.titleMedium)
+                note?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = if (on) c.onPrimaryContainer else c.onSurfaceVariant) }
+            }
+            RadioButton(on, null)
         }
     }
 }
@@ -283,7 +306,7 @@ private fun KeyFileDialog(onClose: () -> Unit, onKey: (SealSecret) -> Unit) {
         Field(password, { password = it; error = null }, s(Res.string.key_password), secret = true, last = true, onDone = ::open, error = error?.let { s(it) })
         if (aliases.isNotEmpty()) {
             Text(s(Res.string.key_alias), style = MaterialTheme.typography.titleSmall)
-            for (a in aliases) Choice(alias == a, a, null) { alias = a }
+            Group { for (a in aliases) Choice(alias == a, a, null) { alias = a } }
         }
     }
 }

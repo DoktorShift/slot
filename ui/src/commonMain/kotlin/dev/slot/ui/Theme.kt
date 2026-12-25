@@ -27,12 +27,12 @@ import dev.slot.ui.res.figtree_500
 import dev.slot.ui.res.figtree_600
 import org.jetbrains.compose.resources.Font
 
-/** Colours beyond Material's roles. The line is a thread of rope; its tags take the app's own colour. */
+/** Colours beyond Material's roles. The line is a thread of rope; its tags take the app's own colour. [sheet] is what lists and text lie on. */
 @Immutable
-data class Extra(val rope: Color, val ropeShade: Color, val good: Color, val goodSoft: Color, val warn: Color, val warnSoft: Color, val sidebar: Color, val hairline: Color)
+data class Extra(val rope: Color, val ropeShade: Color, val good: Color, val goodSoft: Color, val warn: Color, val warnSoft: Color, val sidebar: Color, val hairline: Color, val sheet: Color)
 
-private val LightExtra = Extra(Color(0xFFC49A62), Color(0xFFA67C45), Color(0xFF1F6B4D), Color(0xFFDDEEE4), Color(0xFF8A4B14), Color(0xFFF8E8D6), Color(0xFFEDF1EC), Color(0xFFDDE4DD))
-private val DarkExtra = Extra(Color(0xFFB08A58), Color(0xFF7E6240), Color(0xFF8FD3A8), Color(0xFF1C3A2D), Color(0xFFF0B97E), Color(0xFF3D2A17), Color(0xFF0B1410), Color(0xFF26352D))
+private val LightExtra = Extra(Color(0xFFC49A62), Color(0xFFA67C45), Color(0xFF1F6B4D), Color(0xFFDDEEE4), Color(0xFF8A4B14), Color(0xFFF8E8D6), Color(0xFFE8EEE4), Color(0xFFDAE2D7), Color.White)
+private val DarkExtra = Extra(Color(0xFFB08A58), Color(0xFF7E6240), Color(0xFF8FD3A8), Color(0xFF1C3A2D), Color(0xFFF0B97E), Color(0xFF3D2A17), Color(0xFF0B1410), Color(0xFF26352D), Color(0xFF1A2720))
 
 val LocalExtra = staticCompositionLocalOf { LightExtra }
 val LocalCalm = staticCompositionLocalOf { false }
@@ -41,9 +41,9 @@ private val Light = lightColorScheme(
     primary = Color(0xFF5B21B6), onPrimary = Color.White, primaryContainer = Color(0xFFEDE5FB), onPrimaryContainer = Color(0xFF35107A),
     secondary = Color(0xFF17463A), onSecondary = Color.White, secondaryContainer = Color(0xFFDCE9E1), onSecondaryContainer = Color(0xFF10352B),
     tertiary = Color(0xFF8A5A24), onTertiary = Color.White, tertiaryContainer = Color(0xFFF6E7D2), onTertiaryContainer = Color(0xFF4A2E0E),
-    background = Color(0xFFFAFBF8), onBackground = Color(0xFF13211B), surface = Color(0xFFFAFBF8), onSurface = Color(0xFF13211B),
+    background = Color(0xFFF3F6F0), onBackground = Color(0xFF13211B), surface = Color(0xFFF3F6F0), onSurface = Color(0xFF13211B),
     surfaceVariant = Color(0xFFE6ECE6), onSurfaceVariant = Color(0xFF53635A), outline = Color(0xFF7C8C82), outlineVariant = Color(0xFFD3DCD4),
-    surfaceContainerLowest = Color.White, surfaceContainerLow = Color(0xFFF4F7F2), surfaceContainer = Color(0xFFEFF3ED), surfaceContainerHigh = Color(0xFFE9EEE8), surfaceContainerHighest = Color(0xFFE2E9E2),
+    surfaceContainerLowest = Color.White, surfaceContainerLow = Color(0xFFEDF2EA), surfaceContainer = Color(0xFFE8EEE5), surfaceContainerHigh = Color(0xFFE1E8DE), surfaceContainerHighest = Color(0xFFDAE2D7),
     error = Color(0xFFA8321F), onError = Color.White, errorContainer = Color(0xFFFBE4DF), onErrorContainer = Color(0xFF5E1509),
     inverseSurface = Color(0xFF1E2D26), inverseOnSurface = Color(0xFFEFF5F0), inversePrimary = Color(0xFFC9B2F7),
 )

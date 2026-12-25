@@ -45,7 +45,7 @@ actual fun formatDate(epochSeconds: Long, locale: String): String =
     DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(Locale.forLanguageTag(locale)).withZone(ZoneId.systemDefault()).format(Instant.ofEpochSecond(epochSeconds))
 
 @Composable
-actual fun BackPress(enabled: Boolean, onBack: () -> Unit) = Unit
+actual fun BackPress(enabled: Boolean, onPreview: suspend (Float) -> Unit, onCancel: () -> Unit, onBack: () -> Boolean) = Unit
 
 /** macOS and Windows both have a setting for less motion. It is read once, at start. */
 private val calm: Boolean by lazy {

@@ -1,26 +1,37 @@
 package dev.slot.core.qr
 
-/** A QR code in byte mode with medium error correction, as defined in ISO/IEC 18004. */
+/**
+ * A QR code in byte mode, as defined in ISO/IEC 18004. Medium error correction, or the light one for long texts that are only shown on
+ * a screen: nothing scratches it there, and larger squares help a camera far more.
+ */
 class QrCode private constructor(val size: Int, private val dark: BooleanArray) {
     operator fun get(x: Int, y: Int) = dark[y * size + x]
 
     companion object {
-        private val EC_PER_BLOCK = intArrayOf(10, 16, 26, 18, 24, 16, 18, 22, 22, 26, 30, 22, 22, 24, 24, 28, 28, 26, 26, 26, 26, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28)
-        private val BLOCKS = intArrayOf(1, 1, 1, 2, 2, 4, 4, 4, 5, 5, 5, 8, 9, 9, 10, 10, 11, 13, 14, 16, 17, 17, 18, 20, 21, 23, 25, 26, 28, 29, 31, 33, 35, 37, 38, 40, 43, 45, 47, 49)
+        private class Level(val bits: Int, val perBlock: IntArray, val blocks: IntArray)
+        private val LIGHT = Level(
+            1, intArrayOf(7, 10, 15, 20, 26, 18, 20, 24, 30, 18, 20, 24, 26, 30, 22, 24, 28, 30, 28, 28, 28, 28, 30, 30, 26, 28, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30),
+            intArrayOf(1, 1, 1, 1, 1, 2, 2, 2, 2, 4, 4, 4, 4, 4, 6, 6, 6, 6, 7, 8, 8, 9, 9, 10, 12, 12, 12, 13, 14, 15, 16, 17, 18, 19, 19, 20, 21, 22, 24, 25),
+        )
+        private val MEDIUM = Level(
+            0, intArrayOf(10, 16, 26, 18, 24, 16, 18, 22, 22, 26, 30, 22, 22, 24, 24, 28, 28, 26, 26, 26, 26, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28),
+            intArrayOf(1, 1, 1, 2, 2, 4, 4, 4, 5, 5, 5, 8, 9, 9, 10, 10, 11, 13, 14, 16, 17, 17, 18, 20, 21, 23, 25, 26, 28, 29, 31, 33, 35, 37, 38, 40, 43, 45, 47, 49),
+        )
 
-        fun encode(text: String): QrCode {
+        fun encode(text: String, light: Boolean = false): QrCode {
+            val level = if (light) LIGHT else MEDIUM
             val data = text.encodeToByteArray()
-            val version = (1..40).firstOrNull { capacity(it) * 8 >= 4 + (if (it < 10) 8 else 16) + data.size * 8 } ?: throw IllegalArgumentException("text is too long for a code")
+            val version = (1..40).firstOrNull { capacity(it, level) * 8 >= 4 + (if (it < 10) 8 else 16) + data.size * 8 } ?: throw IllegalArgumentException("text is too long for a code")
             val bits = Bits()
             bits.add(4, 4)
             bits.add(data.size, if (version < 10) 8 else 16)
             data.forEach { bits.add(it.toInt() and 0xff, 8) }
-            val capacity = capacity(version) * 8
+            val capacity = capacity(version, level) * 8
             bits.add(0, minOf(4, capacity - bits.size))
             bits.add(0, (8 - bits.size % 8) % 8)
             var pad = 0xec
             while (bits.size < capacity) { bits.add(pad, 8); pad = pad xor 0xfd }
-            return (0..7).map { build(version, interleave(version, bits.bytes()), it) }.minBy { it.penalty() }
+            return (0..7).map { build(version, interleave(version, level, bits.bytes()), it, level) }.minBy { it.penalty() }
         }
 
         private fun rawModules(v: Int): Int {
@@ -33,11 +44,11 @@ class QrCode private constructor(val size: Int, private val dark: BooleanArray) 
             return n
         }
 
-        private fun capacity(v: Int) = rawModules(v) / 8 - EC_PER_BLOCK[v - 1] * BLOCKS[v - 1]
+        private fun capacity(v: Int, l: Level) = rawModules(v) / 8 - l.perBlock[v - 1] * l.blocks[v - 1]
 
-        private fun interleave(v: Int, data: ByteArray): ByteArray {
-            val blocks = BLOCKS[v - 1]
-            val ecLen = EC_PER_BLOCK[v - 1]
+        private fun interleave(v: Int, l: Level, data: ByteArray): ByteArray {
+            val blocks = l.blocks[v - 1]
+            val ecLen = l.perBlock[v - 1]
             val raw = rawModules(v) / 8
             val short = blocks - raw % blocks
             val shortLen = raw / blocks - ecLen
@@ -98,7 +109,7 @@ class QrCode private constructor(val size: Int, private val dark: BooleanArray) 
             return out
         }
 
-        private fun build(v: Int, data: ByteArray, mask: Int): QrCode {
+        private fun build(v: Int, data: ByteArray, mask: Int, l: Level): QrCode {
             val n = v * 4 + 17
             val m = BooleanArray(n * n)
             val fixed = BooleanArray(n * n)
@@ -115,10 +126,10 @@ class QrCode private constructor(val size: Int, private val dark: BooleanArray) 
                 if (i == 0 && j == 0 || i == 0 && j == al.size - 1 || i == al.size - 1 && j == 0) continue
                 for (dy in -2..2) for (dx in -2..2) set(al[i] + dx, al[j] + dy, maxOf(if (dx < 0) -dx else dx, if (dy < 0) -dy else dy) != 1)
             }
-            // Format: medium correction is 00.
-            var rem = mask
+            val kind = (l.bits shl 3) or mask
+            var rem = kind
             repeat(10) { rem = (rem shl 1) xor ((rem ushr 9) * 0x537) }
-            val format = ((mask shl 10) or rem) xor 0x5412
+            val format = ((kind shl 10) or rem) xor 0x5412
             fun f(i: Int) = (format ushr i) and 1 != 0
             for (i in 0..5) set(8, i, f(i))
             set(8, 7, f(6)); set(8, 8, f(7)); set(7, 8, f(8))

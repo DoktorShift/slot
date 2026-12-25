@@ -72,9 +72,9 @@ class DesktopHost(private val window: Frame) : Host {
         }
     }
 
-    override fun open(url: String) {
-        if (!url.startsWith("https://") && !url.startsWith("nostrconnect:")) return
-        runCatching { Desktop.getDesktop().browse(URI(url)) }.onFailure { if (os == "Linux") runCatching { ProcessBuilder("xdg-open", url).start() } }
+    override fun open(url: String): Boolean {
+        if (!url.startsWith("https://") && !url.startsWith("nostrconnect:")) return false
+        return runCatching { Desktop.getDesktop().browse(URI(url)) }.isSuccess || os == "Linux" && runCatching { ProcessBuilder("xdg-open", url).start() }.isSuccess
     }
 
     override fun share(text: String) = copy(text, false)

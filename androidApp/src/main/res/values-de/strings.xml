@@ -4,4 +4,5 @@
     <string name="channel_work">Veröffentlichen</string>
     <string name="channel_work_about">Sichtbar, während slot eine App sendet</string>
     <string name="working">%1$s wird veröffentlicht</string>
+    <string name="shortcut_add">App hinzufügen</string>
 </resources>

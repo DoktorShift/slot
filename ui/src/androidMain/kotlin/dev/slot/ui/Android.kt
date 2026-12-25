@@ -3,7 +3,7 @@ package dev.slot.ui
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.provider.Settings
-import androidx.activity.compose.BackHandler
+import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -14,6 +14,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.slot.core.platform.PickedFile
+import kotlin.coroutines.cancellation.CancellationException
 import java.io.ByteArrayOutputStream
 import java.time.Instant
 import java.time.ZoneId
@@ -44,7 +45,15 @@ actual fun formatDate(epochSeconds: Long, locale: String): String =
     DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(Locale.forLanguageTag(locale)).withZone(ZoneId.systemDefault()).format(Instant.ofEpochSecond(epochSeconds))
 
 @Composable
-actual fun BackPress(enabled: Boolean, onBack: () -> Unit) = BackHandler(enabled, onBack)
+actual fun BackPress(enabled: Boolean, onPreview: suspend (Float) -> Unit, onCancel: () -> Unit, onBack: () -> Boolean) = PredictiveBackHandler(enabled) { gesture ->
+    try {
+        gesture.collect { onPreview(it.progress) }
+        onBack()
+    } catch (e: CancellationException) {
+        onCancel()
+        throw e
+    }
+}
 
 @Composable
 actual fun systemCalm(): Boolean {

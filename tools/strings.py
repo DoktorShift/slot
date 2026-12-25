@@ -10,9 +10,7 @@ copied|Copied|Kopiert
 remove|Remove|Entfernen
 retry|Try again|Erneut versuchen
 not_now|Not now|Jetzt nicht
-undo|Undo|Rückgängig
 details|Technical details|Technische Details
-optional|optional|optional
 settings|Settings|Einstellungen
 profiles|Profiles|Profile
 your_apps|Your apps|Deine Apps
@@ -116,7 +114,6 @@ problem_package_body|Something went wrong when it was built. Export it again.|Be
 step_profile_title|Who is it from?|Von wem ist sie?
 step_profile_body|People see this name next to your app. It can be you, your business or a project.|Diesen Namen sehen Leute neben deiner App. Das kannst du sein, deine Firma oder ein Projekt.
 profile_name|Name|Name
-profile_picture|Picture|Bild
 add_picture|Add a picture|Bild hinzufügen
 change_picture|Change picture|Bild ändern
 profile_local_note|No email, no password. This profile lives on this device and belongs to you.|Keine E-Mail, kein Passwort. Dieses Profil liegt auf diesem Gerät und gehört dir.
@@ -167,7 +164,7 @@ publish_changes|Publish changes|Änderungen veröffentlichen
 update_title|%1$s %2$s is ready|%1$s %2$s ist bereit
 update_notes|What’s new?|Was ist neu?
 update_notes_hint|People see this next to the update.|Das sehen Leute neben dem Update.
-update_raised|The build number hadn’t changed, so slot raised it. Otherwise phones would ignore the update.|Die Build-Nummer war unverändert, deshalb hat slot sie erhöht. Sonst würden Handys das Update ignorieren.
+update_raised|This is the number people see. The internal one hadn’t changed, so slot raised it for you.|Diese Nummer sehen die Leute. Die interne war unverändert, deshalb hat slot sie für dich erhöht.
 discard|Discard this file|Diese Datei verwerfen
 stop_sealed|Sealed|Versiegelt
 stop_admitted|Let in|Drin
@@ -207,7 +204,7 @@ trouble_owner_body|Connect the profile it was published with.|Verbinde das Profi
 trouble_proof|slot can’t prove this app is yours|slot kann nicht belegen, dass die App dir gehört
 trouble_proof_body|Open the app’s key file or your recovery file, then try again.|Öffne die Schlüsseldatei der App oder deine Sicherungsdatei und versuche es noch einmal.
 trouble_signer_silent|Your signer app didn’t answer|Deine Signier-App hat nicht geantwortet
-trouble_signer_silent_body|Open it, check that it’s online, then try again.|Öffne sie, prüfe ihre Verbindung und versuche es noch einmal.
+trouble_signer_silent_body|Open it and check that it’s online. slot then asks only for what’s still missing.|Öffne sie und prüfe, ob sie online ist. slot fragt dann nur nach dem, was noch fehlt.
 trouble_signer_declined|Your signer app said no|Deine Signier-App hat abgelehnt
 trouble_signer_declined_body|Nothing was published. Try again and approve the request there.|Es wurde nichts veröffentlicht. Versuche es noch einmal und bestätige dort die Anfrage.
 trouble_signer_wrong|The wrong profile answered|Das falsche Profil hat geantwortet
@@ -228,13 +225,10 @@ show_code|Show a code to scan|Code zum Scannen zeigen
 code_note|Point a phone camera at it.|Einfach die Handykamera darauf richten.
 save_code|Save as picture|Als Bild sichern
 open_store|View on Zapstore|Bei Zapstore ansehen
-app_history|Versions|Versionen
-app_no_notes|No notes|Keine Notizen
+app_no_notes|Nothing was written about this version.|Zu dieser Version steht nichts geschrieben.
 new_version|Publish an update|Update veröffentlichen
-new_version_hint|Drop the new file anywhere, or choose it.|Zieh die neue Datei hierher oder wähle sie aus.
 edit_listing|Edit page|Seite bearbeiten
 finish_setup|Continue|Weitermachen
-published_on|%1$s|%1$s
 ownership_title|Ownership|Eigentum
 ownership_body|Only this seal can update your app. It’s stored on this device and in your recovery file.|Nur mit diesem Siegel lässt sich deine App aktualisieren. Es liegt auf diesem Gerät und in deiner Sicherungsdatei.
 ownership_missing|This app’s seal isn’t on this device.|Das Siegel dieser App ist nicht auf diesem Gerät.
@@ -247,7 +241,7 @@ take_down|Take off Zapstore|Von Zapstore nehmen
 take_down_title|Take %1$s off Zapstore?|%1$s von Zapstore nehmen?
 take_down_body|Nobody can install or update it there any more, and Zapstore stops listing it from other sources too. Phones that have it keep it. You can publish it again later.|Dort kann sie niemand mehr installieren oder aktualisieren, und Zapstore nimmt sie auch nicht mehr aus anderen Quellen auf. Wer sie hat, behält sie. Du kannst sie später wieder veröffentlichen.
 google_title|Google’s new rule|Googles neue Regel
-google_status_undecided|Your choice|Deine Entscheidung
+google_status_undecided|Decide before March 2027|Entscheide dich vor März 2027
 google_status_done|Registered|Registriert
 google_body|From about March 2027, most Android phones check whether an app is registered with Google. Without it, people wait 24 hours and confirm an extra step the first time.|Ab etwa März 2027 prüfen die meisten Android-Handys, ob eine App bei Google registriert ist. Ohne Registrierung warten Leute beim ersten Mal 24 Stunden und bestätigen einen Extra-Schritt.
 google_full|Register with Google|Bei Google registrieren
@@ -275,10 +269,10 @@ profile_remove_blocked|%1$s still has apps in slot, so it stays.|%1$s hat noch A
 profile_remove_title|Remove %1$s from this device?|%1$s von diesem Gerät entfernen?
 profile_remove_body|Without a recovery file, this profile can’t be brought back.|Ohne Sicherungsdatei lässt sich dieses Profil nicht zurückholen.
 connect_title|Connect your profile|Verbinde dein Profil
-connect_body|Your signer app stays in charge. slot asks it whenever something should be published.|Deine Signier-App behält die Kontrolle. slot fragt sie, wenn etwas veröffentlicht werden soll.
+connect_body|Your profile’s key stays where it is. slot asks there whenever something should be published.|Der Schlüssel deines Profils bleibt, wo er ist. slot fragt dort nach, wenn etwas veröffentlicht werden soll.
 connect_scan|Scan this with your signer app|Scanne das mit deiner Signier-App
 connect_waiting|Waiting for your app|Warte auf deine App
-connect_paste|Or paste what your profile’s app gave you|Oder einfügen, was dir die App deines Profils gegeben hat
+connect_paste|Or paste a link or key|Oder einen Link oder Schlüssel einfügen
 connect_paste_hint|bunker://, nsec, 12 words or you@example.com|bunker://, nsec, 12 Wörter oder du@example.com
 connect_device_android|Use a signer app on this phone|Signier-App auf diesem Handy nutzen
 connect_device_web|Use my browser extension|Browser-Erweiterung nutzen
@@ -289,7 +283,7 @@ connect_done|Connected as %1$s|Verbunden als %1$s
 connect_done_apps|Connected as %1$s. %2$d apps found.|Verbunden als %1$s. %2$d Apps gefunden.
 unnamed|Unnamed profile|Profil ohne Namen
 theme|Appearance|Erscheinungsbild
-theme_system|Like the device|Wie das Gerät
+theme_system|Automatic|Automatisch
 theme_light|Light|Hell
 theme_dark|Dark|Dunkel
 reduce_motion|Less motion|Weniger Bewegung
@@ -312,13 +306,12 @@ error_convert|slot couldn’t turn this file into an installable app. Export an 
 error_space|There isn’t enough free space on this device.|Auf diesem Gerät ist nicht genug Speicher frei.
 error_picture|slot can’t read this picture. PNG, JPG and WebP work.|slot kann dieses Bild nicht lesen. PNG, JPG und WebP gehen.
 saved|Saved|Gesichert
-later_today|today|heute
 progress_prepare|Getting everything ready|Alles wird vorbereitet
 wait_terms|Zapstore’s terms mention a one-time fee for this place. If there is one, you’d pay it to Zapstore. slot takes nothing.|In Zapstores Bedingungen ist für diesen Platz von einer einmaligen Gebühr die Rede. Falls sie anfällt, geht sie an Zapstore. slot nimmt nichts.
 wait_fee|Zapstore asks for %1$s once.|Zapstore verlangt einmalig %1$s.
 wait_fee_open|See how to pay|So geht die Zahlung
 store_terms|Zapstore’s terms|Bedingungen von Zapstore
-publish_terms|Publishing means accepting them.|Mit dem Veröffentlichen nimmst du sie an.
+publish_terms|By publishing you accept Zapstore’s terms.|Mit dem Veröffentlichen nimmst du die Bedingungen von Zapstore an.
 trouble_slow|This is taking longer than usual|Das dauert länger als sonst
 trouble_slow_body|Zapstore has your app but hasn’t listed it yet. slot keeps asking, and there’s nothing you need to do.|Zapstore hat deine App, führt sie aber noch nicht auf. slot fragt weiter nach, und du musst nichts tun.
 trouble_many|Zapstore asks for a short break|Zapstore bittet um eine kurze Pause
@@ -397,6 +390,87 @@ thanks_change|Use another address|Andere Adresse verwenden
 thanks_stop|Stop receiving|Nicht mehr empfangen
 error_offline|No connection right now. Nothing was changed.|Gerade keine Verbindung. Es wurde nichts geändert.
 profile_have_note|Zapstore often lets a profile with a history and followers in right away, and people recognise you.|Ein Profil mit Vorgeschichte und Followern lässt Zapstore oft sofort hinein, und die Leute erkennen dich wieder.
+progress_approve_phone|Approve it on this phone|Bestätige auf diesem Handy
+progress_approve_browser|Approve it in your browser|Bestätige in deinem Browser
+approve_sending|Reaching your signer…|Deine Signier-App wird gerufen…
+approve_count|%1$d of %2$d approved. After that, slot does the rest by itself.|%1$d von %2$d bestätigt. Danach macht slot allein weiter.
+approve_quiet|Nothing showing up? Open your signer app. What you’ve already approved stays approved.|Es kommt nichts an? Öffne deine Signier-App. Was du schon bestätigt hast, bleibt bestätigt.
+approve_quiet_browser|Nothing showing up? The page may be hidden behind other tabs. slot can open it again.|Es kommt nichts an? Die Seite liegt vielleicht hinter anderen Tabs. slot kann sie noch einmal öffnen.
+approve_again|Ask again|Noch einmal fragen
+approve_reconnect|Connect again|Neu verbinden
+approve_files|Sending your files|Deine Dateien senden
+approve_page|Your app’s page|Die Seite deiner App
+approve_file|The app file|Die App-Datei
+approve_version|The new version|Die neue Version
+approve_owner|Proof that the app is yours|Der Nachweis, dass die App dir gehört
+approve_profile|Your profile|Dein Profil
+approve_places|Where to find your profile|Wo dein Profil zu finden ist
+approve_removal|Taking the app down|Die App offline nehmen
+approve_reply|Your answer|Deine Antwort
+approve_other|A record|Ein Eintrag
+trouble_signer_unreachable|slot can’t reach your signer app|slot erreicht deine Signier-App nicht
+trouble_signer_unreachable_body|The place where slot and your signer app meet isn’t answering. Connecting again picks a better one and takes a few seconds. Nothing you did is lost.|Der Treffpunkt von slot und deiner Signier-App antwortet nicht. Beim neuen Verbinden sucht slot einen besseren, das dauert nur ein paar Sekunden. Nichts geht verloren.
+trouble_signer_altered|Your signer app changed the content|Deine Signier-App hat den Inhalt verändert
+trouble_signer_altered_body|slot stopped before anything went out. Ask again. If it happens twice, use another signer app.|slot hat angehalten, bevor etwas hinausging. Frag noch einmal. Passiert es wieder, nimm eine andere Signier-App.
+connect_preparing|Finding a good connection|Suche eine gute Verbindung
+connect_no_place|No connection right now. Check your internet, then try again.|Gerade keine Verbindung. Prüfe dein Internet und versuche es noch einmal.
+connect_found|Found you. One moment…|Gefunden. Einen Moment…
+connect_device_desktop_note|A page opens in your browser and asks there.|In deinem Browser öffnet sich eine Seite und fragt dort nach.
+connect_device_waiting|Approve it in your browser|Bestätige in deinem Browser
+connect_device_waiting_body|Is your extension in another browser? The page shows you how to continue there.|Ist deine Erweiterung in einem anderen Browser? Die Seite zeigt dir, wie es dort weitergeht.
+connect_done_later|Connected as %1$s. slot looks for your apps as soon as Zapstore answers.|Verbunden als %1$s. slot sucht deine Apps, sobald Zapstore antwortet.
+connect_done_one|Connected as %1$s. 1 app found.|Verbunden als %1$s. 1 App gefunden.
+search_looking|Looking for your apps on Zapstore…|Suche deine Apps bei Zapstore…
+search_none|No apps on Zapstore under this profile yet.|Unter diesem Profil gibt es bei Zapstore noch keine Apps.
+search_unreachable|Zapstore isn’t answering. slot looks again by itself.|Zapstore antwortet nicht. slot sucht von selbst noch einmal.
+search_again|Look for my apps|Nach meinen Apps suchen
+kept|Saved as you go. You can leave and carry on any time.|Alles wird laufend gesichert. Du kannst jederzeit gehen und später weitermachen.
+checked_note|Waiting for you|Wartet auf dich
+checked_continue|Continue|Weiter
+checked_gone|That file is gone. Please choose it again.|Diese Datei ist weg. Bitte wähle sie noch einmal.
+changes_title|You have changes that aren’t public yet|Du hast Änderungen, die noch nicht öffentlich sind
+changes_body|People still see the old texts and pictures.|Die Leute sehen noch die alten Texte und Bilder.
+changes_undo|Undo changes|Änderungen verwerfen
+version_live|Live now|Jetzt live
+version_next|Next|Als Nächstes
+version_unfinished|Setup not finished|Einrichtung noch offen
+version_card_live|%1$s is live|%1$s ist live
+version_field|Version|Version
+version_fix|Small fix|Korrektur
+version_feature|Something new|Etwas Neues
+version_major|Big change|Viel Neues
+version_taken|%1$s is already out. Choose another number.|%1$s gibt es schon. Wähle eine andere Nummer.
+version_note|This is the number people see. slot looks after the internal one that phones compare.|Diese Nummer sehen die Leute. Um die interne, die Handys vergleichen, kümmert sich slot.
+version_stays|%1$s stays live until %2$s is through.|%1$s bleibt live, bis %2$s durch ist.
+live_since_update|%1$s took over from %2$s.|%1$s hat %2$s abgelöst.
+approve_first|This comes first. The rest follows in one go.|Das kommt zuerst. Der Rest folgt danach in einem Rutsch.
+connect_other|This app belongs to %1$s. Switch to that profile in your signer app and connect again.|Diese App gehört zu %1$s. Wechsle in deiner Signier-App zu diesem Profil und verbinde noch einmal.
+more|More|Mehr
+share|Share|Teilen
+home_begun|Not finished yet|Noch nicht fertig
+home_moving|%1$s is on its way|%1$s ist unterwegs
+home_ready|%1$s is ready to publish|%1$s kann raus
+version_live_line|%1$s, live since %2$s|%1$s, live seit %2$s
+version_past_line|%1$s, released on %2$s|%1$s, erschienen am %2$s
+version_next_line|%1$s comes next|%1$s kommt als Nächstes
+version_question|How big is the change?|Wie groß ist die Änderung?
+version_other|Use another number|Andere Nummer verwenden
+edit_with|New texts and pictures go out together with this version.|Neue Texte und Bilder gehen zusammen mit dieser Version raus.
+discard_title|Discard this file?|Diese Datei verwerfen?
+discard_body|What you’ve filled in for this app is thrown away too.|Was du für diese App ausgefüllt hast, geht dabei auch verloren.
+discard_body_live|What you’ve written for this version is thrown away too. The live version stays as it is.|Was du für diese Version geschrieben hast, geht dabei auch verloren. Die Live-Version bleibt, wie sie ist.
+ownership_short|Confirmed until %1$s|Bestätigt bis %1$s
+profile_new_note|Made on this device in a moment|In einem Moment auf diesem Gerät erstellt
+connect_profile_note|One you already use elsewhere|Eins, das du schon woanders nutzt
+profile_its_apps|Apps|Apps
+profile_edit_short|Name and picture|Name und Bild
+connect_open|Open my signer app|Meine Signier-App öffnen
+connect_elsewhere|My signer app is on another device|Meine Signier-App ist auf einem anderen Gerät
+connect_elsewhere_note|Shows a code to scan|Zeigt einen Code zum Scannen
+connect_paste_only|Paste a link or key|Link oder Schlüssel einfügen
+edit|Edit|Bearbeiten
+trouble_extension|slot can’t find your browser extension|slot findet deine Browser-Erweiterung nicht
+trouble_extension_body|Switch it on for this page, reload it and try again. Everything you did is saved.|Schalte sie für diese Seite ein, lade die Seite neu und versuche es noch einmal. Alles, was du gemacht hast, ist gesichert.
 '''
 import html
 en,de=[],[]

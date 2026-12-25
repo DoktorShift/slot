@@ -25,9 +25,10 @@ compose.desktop.application {
         targetFormats(TargetFormat.Dmg, TargetFormat.Msi, TargetFormat.Deb, TargetFormat.Rpm)
         packageName = "slot"
         packageVersion = providers.gradleProperty("slot.version").get()
-        description = "Publish your app"
+        description = "Puts the app you built into Zapstore and keeps it up to date"
+        copyright = "© 2026 slot"
         vendor = "slot"
-        modules("java.naming", "java.net.http", "jdk.unsupported", "jdk.crypto.ec", "java.management", "java.logging", "java.sql", "java.xml")
+        modules("java.naming", "java.net.http", "jdk.httpserver", "jdk.unsupported", "jdk.crypto.ec", "java.management", "java.logging", "java.sql", "java.xml")
         fileAssociation("application/vnd.android.package-archive", "apk", "Android app")
         fileAssociation("application/x-authorware-bin", "aab", "Android app bundle")
         fileAssociation("application/x-slot-recovery", "slotrecovery", "slot recovery file")

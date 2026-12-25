@@ -358,7 +358,7 @@ def studio(key="#FFF1E0", rim="#C9A6FF", power=1.0):
     world("#FFF4E8", 0.45)
 
 
-def render(out, res, samples, engine, transparent=True, aspect=1.0, anim=False):
+def render(out, res, samples, engine, transparent=True, aspect=1.0, anim=False, views=("Khronos PBR Neutral", "Standard")):
     sc = bpy.context.scene
     if engine == "cycles":
         sc.render.engine = "CYCLES"
@@ -382,7 +382,7 @@ def render(out, res, samples, engine, transparent=True, aspect=1.0, anim=False):
     sc.render.resolution_x, sc.render.resolution_y = int(res * aspect), res
     sc.render.image_settings.file_format = "PNG"
     sc.render.image_settings.color_mode = "RGBA" if transparent else "RGB"
-    for vt in ("Khronos PBR Neutral", "Standard"):
+    for vt in views:
         try:
             sc.view_settings.view_transform = vt
             break

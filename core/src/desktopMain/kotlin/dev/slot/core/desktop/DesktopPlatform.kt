@@ -45,13 +45,14 @@ fun defaultFolder(): File {
     }
 }
 
-class DesktopPlatform(folder: File = defaultFolder(), keychain: Boolean = System.getenv("SLOT_HOME") == null) : Platform {
+class DesktopPlatform(folder: File = defaultFolder(), keychain: Boolean = System.getenv("SLOT_HOME") == null, openPage: ((String) -> Unit)? = null) : Platform {
     override val name = "desktop"
     override val storage = FileStorage(File(folder, "files"))
     override val vault: Vault = DesktopVault(File(folder, "vault"), keychain)
     override val sealer = ApkSealer(storage, Bundletool(File(folder, "tools")))
     override val http = jvmHttpClient()
     override val uploader = KtorUploader(http)
+    override val deviceSigner = openPage?.let(::BrowserSigner)
     override fun now() = System.currentTimeMillis() / 1000
 }
 

@@ -27,20 +27,23 @@ import dev.slot.ui.Route
 import dev.slot.ui.SlotWindow
 import dev.slot.ui.Ui
 import dev.slot.ui.res.*
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.flow.receiveAsFlow
-import org.jetbrains.compose.resources.stringResource
 import java.awt.Desktop
 import java.awt.Dimension
+import java.awt.desktop.QuitStrategy
 import java.io.File
 import java.net.InetAddress
 import java.net.ServerSocket
 import java.net.Socket
 import java.util.Locale
 import kotlin.concurrent.thread
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeoutOrNull
+import org.jetbrains.compose.resources.stringResource
 
 private val mac = System.getProperty("os.name").startsWith("Mac")
 
@@ -57,8 +60,11 @@ fun main(args: Array<String>) {
         Desktop.getDesktop().setOpenFileHandler { e -> e.files.forEach { open(it.path) } }
     }
 
+    // Cmd+Q closes the window properly instead of ending slot in the middle of a sentence.
+    if (Desktop.isDesktopSupported() && Desktop.getDesktop().isSupported(Desktop.Action.APP_QUIT_STRATEGY)) Desktop.getDesktop().setQuitStrategy(QuitStrategy.CLOSE_ALL_WINDOWS)
+
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-    val slot = Slot(DesktopPlatform(folder), testStore() ?: StoreConfig.Zapstore, Pictures, scope)
+    val slot = Slot(DesktopPlatform(folder, openPage = ::openLocal), testStore() ?: StoreConfig.Zapstore, Pictures, scope)
     val files = opened.receiveAsFlow()
 
     application {
@@ -87,8 +93,15 @@ fun main(args: Array<String>) {
             SlotWindow(slot, host, files) { ui = it }
         }
     }
+    runBlocking { withTimeoutOrNull(3_000) { slot.saved() } }
     // From here on a new start opens its own window instead of handing its files to this one.
     Single.release()
+}
+
+/** Shows slot's own page for browser extensions. Nothing else on this computer is ever opened this way. */
+private fun openLocal(url: String) {
+    require(url.startsWith("http://127.0.0.1:"))
+    runCatching { Desktop.getDesktop().browse(java.net.URI(url)) }.onFailure { runCatching { ProcessBuilder("xdg-open", url).start() } }
 }
 
 /** For tests against a local copy of the store's server. Set by a developer, never by the app. */

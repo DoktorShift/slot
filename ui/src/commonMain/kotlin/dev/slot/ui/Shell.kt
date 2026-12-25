@@ -1,73 +1,32 @@
 package dev.slot.ui
 
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.togetherWith
+import androidx.compose.animation.*
+import androidx.compose.animation.core.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawing
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.Snackbar
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
+import androidx.compose.material3.*
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.isCtrlPressed
-import androidx.compose.ui.input.key.isMetaPressed
-import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.onKeyEvent
-import androidx.compose.ui.input.key.type
-import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.input.key.*
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import dev.slot.core.model.Settings
 import dev.slot.core.model.SlotApp
@@ -76,6 +35,7 @@ import dev.slot.core.publish.Slot
 import dev.slot.ui.res.*
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.launch
 
 /** The whole app. [opened] brings files the system hands over; [onUi] gives a menu bar access to the same actions. */
 @Composable
@@ -87,12 +47,11 @@ fun SlotWindow(slot: Slot, host: Host, opened: Flow<PickedFile> = emptyFlow(), s
     val ui = remember(slot, host) { Ui(slot, host, scope, snacks).also(onUi) }
     LaunchedEffect(slot) { slot.load(); slot.keepTending() }
     LaunchedEffect(loaded) { if (loaded) opened.collect(ui::receive) }
-    LaunchedEffect(loaded) { if (loaded) showApp.collect { id -> slot.state.value.app(id)?.let(ui::openApp) } }
+    LaunchedEffect(loaded) { if (loaded) showApp.collect { id -> if (id.isEmpty()) ui.addFile() else slot.state.value.app(id)?.let { ui.openApp(it, afresh = true) } } }
     Tidings(slot, host, ui)
     SlotTheme(state.settings.theme, state.settings.reduceMotion || systemCalm()) {
         CompositionLocalProvider(LocalSlot provides slot, LocalHost provides host, LocalUi provides ui) {
             var hovering by remember { mutableStateOf(false) }
-            BackPress(ui.nav.canGoBack) { ui.nav.back() }
             Surface(
                 Modifier.fillMaxSize().fileDrop({ hovering = it }) { files -> files.firstOrNull()?.let(ui::receive) }.onKeyEvent { e ->
                     val command = e.isMetaPressed || e.isCtrlPressed
@@ -107,8 +66,10 @@ fun SlotWindow(slot: Slot, host: Host, opened: Flow<PickedFile> = emptyFlow(), s
             ) {
                 if (loaded) Shell(ui, state.apps, state.settings)
                 Approval(slot, ui)
+                Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).padding(16.dp), Alignment.TopCenter) { ApprovalPill(ui) }
                 AnimatedVisibility(hovering, enter = fadeIn(), exit = fadeOut()) { DropCurtain() }
-                Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).padding(16.dp), Alignment.BottomCenter) {
+                val lift by animateDpAsState(ui.lift)
+                Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).padding(16.dp).padding(bottom = lift), Alignment.BottomCenter) {
                     SnackbarHost(snacks) { Snackbar(it, Modifier.widthIn(max = 520.dp), shape = MaterialTheme.shapes.medium) }
                 }
             }
@@ -133,7 +94,7 @@ private fun Tidings(slot: Slot, host: Host, ui: Ui) {
     LaunchedEffect(slot) {
         var before = emptyMap<String, Pair<Boolean, Boolean>>()
         slot.state.collect { s ->
-            val now = s.apps.associate { a -> a.id to ((a.job?.finished == true) to (a.job?.trouble?.automatic == false)) }
+            val now = s.apps.associate { a -> a.id to ((a.job?.finished == true) to (a.job?.trouble?.needsPerson == true)) }
             for (a in s.apps) {
                 val old = before[a.id] ?: continue
                 val new = now.getValue(a.id)
@@ -154,43 +115,82 @@ private fun DropCurtain() = Box(Modifier.fillMaxSize().background(MaterialTheme.
     }
 }
 
+/** True on a phone, or in a window as narrow as one: full-width buttons, sheets from below, a bar at the bottom. */
+val LocalCompact = staticCompositionLocalOf { false }
+
+private val BAR = 64.dp
+
 @Composable
 private fun Shell(ui: Ui, apps: List<SlotApp>, settings: Settings) = BoxWithConstraints(Modifier.fillMaxSize()) {
-    val route = ui.nav.current
+    val place = ui.nav.place
+    val route = place.route
     val first = apps.isEmpty() && ui.slot.state.value.profiles.isEmpty()
-    val wide = maxWidth >= 900.dp
-    val top = route == Route.Home || route == Route.Profiles || route == Route.Settings
-    CompositionLocalProvider(LocalWide provides (wide && !first)) { Row(Modifier.fillMaxSize()) {
-        if (wide && !first) Sidebar(ui, apps, route)
-        Column(Modifier.weight(1f)) {
-            val calm = LocalCalm.current
-            AnimatedContent(
-                route, Modifier.weight(1f).fillMaxWidth(),
-                transitionSpec = {
-                    if (calm) fadeIn() togetherWith fadeOut()
-                    else {
-                        val d = if (ui.nav.forward) 1 else -1
-                        (fadeIn() + slideInHorizontally { d * it / 14 }) togetherWith (fadeOut() + slideOutHorizontally { -d * it / 22 })
+    val wide = maxWidth >= 900.dp && !first
+    val bar = maxWidth < 900.dp && !first
+    val compact = maxWidth < 600.dp
+    val calm = LocalCalm.current
+    val pages = rememberSaveableStateHolder()
+    val seek = remember { SeekableTransitionState(place) }
+    val scope = rememberCoroutineScope()
+    LaunchedEffect(place) { if (seek.currentState !== place || seek.targetState !== place) seek.animateTo(place) }
+    // The page behind shows through while the finger is still deciding.
+    BackPress(
+        ui.nav.canGoBack,
+        onPreview = { share -> ui.nav.previous?.let { seek.seekTo(share.coerceIn(0f, 1f), it) } },
+        onCancel = { scope.launch { seek.animateTo(ui.nav.place) } },
+        onBack = { ui.nav.back(); ui.nav.canGoBack },
+    )
+    CompositionLocalProvider(LocalWide provides wide, LocalCompact provides compact) {
+        Row(Modifier.fillMaxSize()) {
+            if (wide) Sidebar(ui, apps, route)
+            Box(Modifier.weight(1f).fillMaxHeight()) {
+                rememberTransition(seek).AnimatedContent(
+                    Modifier.fillMaxSize(), { travel(compact, calm) }, contentKey = { it.id },
+                ) { p ->
+                    pages.SaveableStateProvider(p.id) {
+                        CompositionLocalProvider(LocalActive provides (p === ui.nav.place), LocalBarBelow provides if (bar && p.route.isTop) BAR else 0.dp) {
+                            Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) { Screen(ui, p.route) }
+                        }
                     }
-                },
-                // A changed file or step is a new page; the same page keeps its state.
-                contentKey = { it },
-            ) { r -> Screen(ui, r) }
-            if (!wide && !first && top) NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainerLow) {
-                BarItem(route == Route.Home, Icons.Apps, s(Res.string.your_apps)) { ui.nav.root(Route.Home) }
-                BarItem(route == Route.Profiles, Icons.People, s(Res.string.profiles)) { ui.nav.root(Route.Profiles) }
-                BarItem(route == Route.Settings, Icons.Settings, s(Res.string.settings)) { ui.nav.root(Route.Settings) }
+                }
+                androidx.compose.animation.AnimatedVisibility(bar && route.isTop, Modifier.align(Alignment.BottomCenter), enter = slideInVertically { it }, exit = slideOutVertically { it }) {
+                    ShortNavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainer) {
+                        BarItem(route == Route.Home, Icons.Apps, s(Res.string.your_apps)) { ui.nav.root(Route.Home) }
+                        BarItem(route == Route.Profiles, Icons.People, s(Res.string.profiles)) { ui.nav.root(Route.Profiles) }
+                        BarItem(route == Route.Settings, Icons.Settings, s(Res.string.settings)) { ui.nav.root(Route.Settings) }
+                    }
+                }
             }
         }
-    } }
+    }
+}
+
+/** Deeper pages come in from the side and leave the way they came. Neighbouring places just change. */
+private fun AnimatedContentTransitionScope<Place>.travel(compact: Boolean, calm: Boolean): ContentTransform {
+    val from = initialState
+    val to = targetState
+    val beside = from.depth == to.depth && from.route.isTop == to.route.isTop || from.route.isTop && to.route.isTop
+    if (calm || beside) return fadeIn(tween(180)) togetherWith fadeOut(tween(90))
+    val on = to.depth > from.depth || to.depth == from.depth && to.id > from.id
+    if (!compact) {
+        val d = if (on) 1 else -1
+        return (fadeIn() + slideInHorizontally { d * it / 16 }) togetherWith (fadeOut() + slideOutHorizontally { -d * it / 24 })
+    }
+    val glide = spring(dampingRatio = 1f, stiffness = 420f, visibilityThreshold = IntOffset.VisibilityThreshold)
+    val move = if (on) slideInHorizontally(glide) { it } togetherWith slideOutHorizontally(glide) { -it / 4 }
+    else slideInHorizontally(glide) { -it / 4 } togetherWith slideOutHorizontally(glide) { it }
+    return ContentTransform(move.targetContentEnter, move.initialContentExit, to.depth.toFloat(), null)
 }
 
 @Composable
-private fun androidx.compose.foundation.layout.RowScope.BarItem(on: Boolean, icon: ImageVector, text: String, go: () -> Unit) =
-    NavigationBarItem(on, go, { Icon(icon, null, Modifier.size(22.dp)) }, label = { Text(text, style = MaterialTheme.typography.labelMedium, maxLines = 1) })
+private fun BarItem(on: Boolean, icon: ImageVector, text: String, go: () -> Unit) =
+    ShortNavigationBarItem(on, go, { Icon(icon, null, Modifier.size(22.dp)) }, { Text(text, style = MaterialTheme.typography.labelMedium, maxLines = 1) })
+
+/** How much of a page the bar at the bottom covers. */
+private val LocalBarBelow = staticCompositionLocalOf { 0.dp }
 
 /** True when the sidebar is there, which already offers what the top of a page would repeat. */
-val LocalWide = androidx.compose.runtime.staticCompositionLocalOf { false }
+val LocalWide = staticCompositionLocalOf { false }
 
 @Composable
 private fun Sidebar(ui: Ui, apps: List<SlotApp>, route: Route) {
@@ -201,7 +201,7 @@ private fun Sidebar(ui: Ui, apps: List<SlotApp>, route: Route) {
         Spacer(Modifier.height(titleBarHeight()))
         SideItem(route == Route.Home, s(Res.string.your_apps), { ui.nav.root(Route.Home) }) { Icon(Icons.Apps, null, Modifier.size(21.dp)) }
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(vertical = 6.dp), Arrangement.spacedBy(1.dp)) {
-            for (a in apps.filter { !it.removed }) SideItem(at == a.id, a.name, { ui.openApp(a) }, dot = attention(a)) { AppIcon(a.icon(), a.name, a.id, 24.dp) }
+            for (a in apps.filter { !it.removed }) SideItem(at == a.id, a.name, { ui.openApp(a, afresh = true) }, dot = attention(a)) { AppIcon(a.icon(), a.name, a.id, 24.dp) }
         }
         SideItem(false, s(Res.string.add_app), ui::addFile) { Icon(Icons.Plus, null, Modifier.size(21.dp)) }
         SideItem(route == Route.Profiles || route is Route.Profile || route is Route.Thanks, s(Res.string.profiles), { ui.nav.root(Route.Profiles) }) { Icon(Icons.People, null, Modifier.size(21.dp)) }
@@ -217,47 +217,92 @@ private fun SideItem(on: Boolean, text: String, onClick: () -> Unit, dot: Tone? 
         Row(Modifier.padding(horizontal = 11.dp, vertical = 8.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
             Box(Modifier.size(24.dp), Alignment.Center) { icon() }
             Text(text, Modifier.weight(1f), style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            dot?.let { Box(Modifier.size(8.dp).background(when (it) { Tone.Bad -> c.error; Tone.Warn -> x.warn; Tone.Good -> x.good; else -> c.primary }, androidx.compose.foundation.shape.CircleShape)) }
+            dot?.let { Box(Modifier.size(8.dp).background(when (it) { Tone.Bad -> c.error; Tone.Warn -> x.warn; Tone.Good -> x.good; else -> c.primary }, CircleShape)) }
         }
     }
 }
 
-/** One scrolling column with a comfortable measure. [footer] stays in reach at the bottom. */
+/**
+ * One scrolling column with a comfortable measure. Its [title] moves into the bar once it has scrolled away; [barTitle] does so for
+ * pages that open with something else. [footer] stays in reach at the bottom. [action] does so on a phone and follows the text elsewhere.
+ */
 @Composable
 fun Page(
-    modifier: Modifier = Modifier, title: String? = null, back: Boolean = LocalUi.current.nav.canGoBack, width: Dp = 660.dp, centered: Boolean = false,
-    actions: @Composable () -> Unit = {}, footer: (@Composable () -> Unit)? = null, content: @Composable ColumnScope.() -> Unit,
+    title: String? = null, barTitle: String? = title, back: Boolean = LocalUi.current.nav.canGoBack, width: Dp = 660.dp, centered: Boolean = false,
+    actions: @Composable RowScope.() -> Unit = {}, footer: (@Composable () -> Unit)? = null, action: (@Composable () -> Unit)? = null,
+    fab: (@Composable (expanded: Boolean) -> Unit)? = null, onRefresh: (suspend () -> Unit)? = null, content: @Composable ColumnScope.() -> Unit,
 ) {
     val ui = LocalUi.current
-    Column(modifier.fillMaxSize().statusBarsPadding().imePadding()) {
-        Row(Modifier.fillMaxWidth().padding(start = 10.dp, end = 16.dp, top = 8.dp).heightIn(min = 52.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (back) IconButton(ui.nav::back) { Icon(Icons.Back, s(Res.string.back), Modifier.size(22.dp)) } else Spacer(Modifier.width(14.dp))
-            Spacer(Modifier.weight(1f))
+    val compact = LocalCompact.current
+    val active = LocalActive.current
+    val density = LocalDensity.current
+    val focus = LocalFocusManager.current
+    val scroll = rememberScrollState()
+    val covered = LocalBarBelow.current
+    val typing = compact && WindowInsets.ime.getBottom(density) > 0
+    // While typing, the keyboard is all that stands at the bottom, so nothing goes out by a slip of the thumb.
+    val bottom = (footer ?: action?.takeIf { compact })?.takeIf { !typing }
+    val moved by remember { derivedStateOf { scroll.value > with(density) { 6.dp.toPx() } } }
+    val gone by remember { derivedStateOf { scroll.value > with(density) { 52.dp.toPx() } } }
+    LaunchedEffect(ui.nav.again) { if (active && ui.nav.again > 0) scroll.animateScrollTo(0) }
+
+    Column(Modifier.fillMaxSize().imePadding().pointerInput(Unit) { detectTapGestures { focus.clearFocus() } }) {
+        val top = ui.nav.place.route.isTop && !back
+        val barColor by animateColorAsState(if (moved && compact) MaterialTheme.colorScheme.surfaceContainer else MaterialTheme.colorScheme.surface)
+        Row(
+            Modifier.fillMaxWidth().background(barColor).statusBarsPadding().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)).padding(horizontal = 6.dp).heightIn(min = 56.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            // With the sidebar in sight, the way back from its own places is already there.
+            val listed = LocalWide.current && ui.nav.place.depth <= 1 && (ui.nav.current is Route.App || ui.nav.current is Route.Progress || ui.nav.current is Route.Setup)
+            if (back && !listed) IconButton(ui.nav::back) { Icon(Icons.Back, s(Res.string.back), Modifier.size(22.dp)) } else Spacer(Modifier.width(14.dp))
+            Box(Modifier.weight(1f).padding(horizontal = 6.dp)) {
+                androidx.compose.animation.AnimatedVisibility(gone && barTitle != null, enter = fadeIn() + slideInVertically { it / 3 }, exit = fadeOut() + slideOutVertically { it / 3 }) {
+                    Text(barTitle.orEmpty(), Modifier.clearAndSetSemantics {}, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
             actions()
         }
-        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
-            val tall = maxHeight
-            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
-                Column(
-                    Modifier.widthIn(max = width).fillMaxWidth().then(if (centered) Modifier.heightIn(min = tall) else Modifier).padding(horizontal = 24.dp).padding(top = 6.dp, bottom = 36.dp)
-                        .then(if (footer == null) Modifier.navigationBarsPadding() else Modifier),
-                    verticalArrangement = if (centered) Arrangement.spacedBy(22.dp, Alignment.CenterVertically) else Arrangement.spacedBy(22.dp),
-                ) {
-                    title?.let { Title(it) }
-                    content()
+        val body: @Composable () -> Unit = {
+            BoxWithConstraints(Modifier.fillMaxSize()) {
+                val tall = maxHeight
+                Column(Modifier.fillMaxSize().verticalScroll(scroll), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Column(
+                        Modifier.widthIn(max = width).fillMaxWidth().then(if (centered) Modifier.heightIn(min = tall) else Modifier)
+                            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
+                            .padding(horizontal = PageEdge).padding(top = 4.dp, bottom = 32.dp + covered + if (fab != null) 76.dp else 0.dp)
+                            .then(if (bottom == null) Modifier.navigationBarsPadding() else Modifier),
+                        verticalArrangement = if (centered) Arrangement.spacedBy(24.dp, Alignment.CenterVertically) else Arrangement.spacedBy(24.dp),
+                    ) {
+                        title?.let { Title(it) }
+                        content()
+                        if (action != null && !compact) action()
+                    }
                 }
             }
         }
-        footer?.let {
-            Surface(color = MaterialTheme.colorScheme.surface, shadowElevation = 0.dp) {
-                Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Line()
-                    Box(Modifier.widthIn(max = width).fillMaxWidth().padding(horizontal = 24.dp, vertical = 14.dp).navigationBarsPadding()) { it() }
-                }
+        Box(Modifier.weight(1f).fillMaxWidth()) {
+            if (onRefresh != null && compact) {
+                var busy by remember { mutableStateOf(false) }
+                PullToRefreshBox(busy, { busy = true; ui.run { try { onRefresh() } finally { busy = false } } }) { body() }
+            } else body()
+            fab?.let { Box(Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(end = 16.dp, bottom = 16.dp + covered)) { it(!moved) } }
+        }
+        bottom?.let {
+            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                // The line says that there is more to see below it, and goes away when there isn't.
+                if (scroll.canScrollForward) Line() else Spacer(Modifier.height(1.dp))
+                Box(Modifier.widthIn(max = width).fillMaxWidth().padding(horizontal = PageEdge, vertical = 12.dp).navigationBarsPadding()) { it() }
             }
         }
     }
+    // Messages appear above whatever stands at the bottom of this page.
+    val lift = covered + (if (fab != null) 72.dp else 0.dp) + if (bottom != null) 84.dp else 0.dp
+    LaunchedEffect(active, lift) { if (active) ui.lift = lift }
 }
+
+/** The margin beside a page's column. */
+val PageEdge: Dp @Composable get() = if (LocalCompact.current) 20.dp else 28.dp
 
 @Composable
 private fun Screen(ui: Ui, r: Route) {
@@ -266,7 +311,8 @@ private fun Screen(ui: Ui, r: Route) {
     @Composable
     fun app(id: String, show: @Composable (SlotApp) -> Unit) {
         val a = state.app(id)
-        if (a != null) show(a) else LaunchedEffect(id) { if (ui.nav.current == r) ui.nav.root(Route.Home) }
+        val active = LocalActive.current
+        if (a != null) show(a) else LaunchedEffect(id, active) { if (active) ui.nav.root(Route.Home) }
     }
     when (r) {
         Route.Home -> HomeScreen(state)
@@ -279,7 +325,7 @@ private fun Screen(ui: Ui, r: Route) {
         is Route.Profile -> ProfileScreen(r.id, state)
         is Route.Thanks -> ThanksScreen(r.profileId, state)
         is Route.Connect -> ConnectScreen(r.forApp)
-        Route.SaveRecovery -> Page { RecoverySaver(state, onSaved = { ui.nav.back() }) }
+        Route.SaveRecovery -> RecoverySaver(state, onSaved = { ui.nav.back() })
         is Route.Restore -> RestoreScreen(r.file)
         Route.Settings -> SettingsScreen(state)
     }
@@ -287,7 +333,7 @@ private fun Screen(ui: Ui, r: Route) {
 
 /** The colour of the small mark beside an app, or null when all is quiet. */
 fun attention(a: SlotApp): Tone? = when {
-    a.job?.trouble?.automatic == false -> Tone.Bad
+    a.job?.trouble?.needsPerson == true -> Tone.Bad
     a.job?.trouble == dev.slot.core.model.Trouble.NotAdmitted -> Tone.Warn
     a.job != null -> if (a.job!!.finished) Tone.Good else Tone.Neutral
     a.missing -> Tone.Warn

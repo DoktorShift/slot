@@ -12,6 +12,7 @@ data class SlotState(
     val profiles: List<Profile> = emptyList(),
     val apps: List<SlotApp> = emptyList(),
     val seals: List<Seal> = emptyList(),
+    val checked: List<Checked> = emptyList(),
     val recovery: Recovery = Recovery(),
     val settings: Settings = Settings(),
 ) {
@@ -141,6 +142,22 @@ data class Release(
 @Serializable
 enum class GoogleChoice { Undecided, Register, Limited, Skip, Done }
 
+/** A half-finished answer to "who is it from". Kept so that leaving slot in the middle costs nothing. */
+@Serializable
+data class SetupNote(
+    val name: String = "",
+    val picture: Picture? = null,
+    /** The existing profile that was chosen. */
+    val profileId: String? = null,
+    val fresh: Boolean? = null,
+    /** The state of the recovery file for which "later" was answered. */
+    val later: Int? = null,
+)
+
+/** A file slot has looked at and copied, waiting for the person to go on with it. */
+@Serializable
+data class Checked(val packageId: String, val file: String, val fileName: String, val appName: String, val versionName: String, val addedAt: Long)
+
 @Serializable
 data class SlotApp(
     val id: String,
@@ -164,8 +181,12 @@ data class SlotApp(
     val unclaimed: Boolean = false,
     /** The texts or pictures here are newer than the store's. */
     val edited: Boolean = false,
+    /** What the store shows while [edited] texts wait to be published, so that the changes can be taken back. */
+    val before: Listing? = null,
     /** Processor types of the last release, repeated when only the listing changes. */
     val abis: List<String> = emptyList(),
+    /** Answers from the setup that have no other place yet. */
+    val setup: SetupNote = SetupNote(),
     val createdAt: Long = 0,
 ) {
     /** The highest build number people may already have. */
@@ -179,15 +200,18 @@ enum class JobKind { Release, Listing, Removal }
 
 /** The stops a publication passes, in order. */
 @Serializable
-enum class Stop { Prepare, Admission, Upload, Approve, Send, Check, Done }
+enum class Stop { Prepare, Admission, Approve, Upload, Send, Check, Done }
 
 /** Why a publication is standing still. */
 @Serializable
 enum class Trouble {
-    Offline, StoreBusy, StoreSlow, TooMany, NotAdmitted, Blocked, Refused, VersionTooLow, WrongSeal, NotOwner, NoProof, SignerSilent, SignerDeclined, WrongSigner, FileMissing, Storage, Unexpected;
+    Offline, StoreBusy, StoreSlow, TooMany, NotAdmitted, Blocked, Refused, VersionTooLow, WrongSeal, NotOwner, NoProof, SignerSilent, SignerUnreachable, SignerDeclined, SignerAltered, WrongSigner, FileMissing, Storage, Unexpected;
 
     /** slot tries again by itself. Everything else needs the person. */
-    val automatic: Boolean get() = this == Offline || this == StoreBusy || this == StoreSlow || this == TooMany || this == NotAdmitted
+    val automatic: Boolean get() = this == Offline || this == StoreBusy || this == StoreSlow || this == TooMany || this == NotAdmitted || this == SignerUnreachable
+
+    /** The person should hear about it, even where slot also tries again by itself. */
+    val needsPerson: Boolean get() = !automatic || this == SignerUnreachable
 }
 
 @Serializable
@@ -205,6 +229,12 @@ data class Job(
     val startedAt: Long,
     val release: Release? = null,
     val uploads: List<Upload> = emptyList(),
+    /** Every record of this publication, finished but unsigned. Fixed once, so an approval stays valid whatever happens in between. */
+    val planned: List<String> = emptyList(),
+    /** The profile's permission to upload exactly these files, unsigned until it is approved. Kept so that nobody is asked twice. */
+    val permit: String? = null,
+    /** The proof of ownership that opens the store's door for an app it already lists. Kept for the same reason. */
+    val claim: String? = null,
     val events: List<Signed> = emptyList(),
     /** When the files reached the store. It keeps files that no listing names only for a few hours. */
     val uploadedAt: Long = 0,
@@ -217,4 +247,10 @@ data class Job(
     val nextTryAt: Long = 0,
 ) {
     val finished: Boolean get() = stop == Stop.Done
+
+    /** True when every record of this publication is signed. */
+    val approved: Boolean get() = events.isNotEmpty() && events.size >= planned.size
+
+    /** What has to happen next once the store's door is open. People approve first, so that they can walk away during the upload. */
+    val next: Stop get() = if (!approved) Stop.Approve else if (uploads.any { !it.done }) Stop.Upload else Stop.Send
 }

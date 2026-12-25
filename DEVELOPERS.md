@@ -7,8 +7,8 @@ slot publishes Android apps to [Zapstore](https://zapstore.dev) and looks after 
 1. **Read the file.** `AppFile` parses the APK or AAB in plain Kotlin, on every platform: package, version, architectures, permissions, icon, certificate, signing lineage.
 2. **Seal it.** On desktop and Android slot creates a signing key, or imports one, and signs with `apksig`. On desktop `bundletool` turns an AAB into an APK first.
 3. **Prove ownership.** The app's key signs a message that names the publisher (NIP-C1, kind 30509).
-4. **Upload** the APK and the pictures to Zapstore's file server (Blossom).
-5. **Sign and send** three records: the app (32267), the file (3063) and the release (30063), as in NIP-82. Signed records are stored before they are sent, so an interrupted publication repeats the same ones.
+4. **Sign** three records: the app (32267), the file (3063) and the release (30063), as in NIP-82, together with the permission to upload. All of them are fixed before the first one is signed and each signature is stored at once, so nobody approves anything twice. See [signing](docs/signing.md).
+5. **Upload** the APK and the pictures to Zapstore's file server (Blossom), then send the records. An interrupted publication repeats exactly the same ones.
 6. **Wait for the verdict.** Zapstore reads the APK itself. slot asks until the app is listed, or explains what was refused.
 
 People never see any of these words. Zapstore runs on Nostr, and a "profile" in slot is a Nostr key pair. It can live in slot, in a remote signer (NIP-46), in a signer app (NIP-55) or in a browser extension (NIP-07).
@@ -20,8 +20,9 @@ People never see any of these words. Zapstore runs on Nostr, and a "profile" in 
 | `core` | The engine, without interface: files, sealing, vault, recovery, network, publishing |
 | `ui` | Every screen, shared by all platforms (Compose Multiplatform, Material 3) |
 | `desktopApp`, `androidApp`, `webApp` | Thin shells: windows, file dialogs, notifications, background work |
-| `tools` | Texts, test store, library list, Mac packaging, Blender scenes of the sloth |
-| `docs` | [How slot follows Zapstore](docs/zapstore.md), [testing](docs/testing.md), [releasing](docs/releasing.md) |
+| `tools` | Texts, test store, library list, Mac packaging, Blender scenes of the sloth and of the store pictures |
+| `store` | slot's own page on Zapstore: [texts](store/listing.md) and pictures |
+| `docs` | [How slot follows Zapstore](docs/zapstore.md), [how slot asks for signatures](docs/signing.md), [testing](docs/testing.md), [releasing](docs/releasing.md) |
 
 Good places to start reading: `core/.../publish/Slot.kt` (everything the interface can ask for), `publish/Publisher.kt` (the steps above), `net/Catalog.kt` (what the store says), `ui/.../Shell.kt` (navigation).
 
@@ -85,6 +86,7 @@ A store's addresses and limits are in `core/.../net/Store.kt`. The code that spe
 ## Rules
 
 - No secret in logs, errors, clipboard histories or this repository.
+- Whatever a person began is saved, step by step (`Slot.keep`, `Slot.hold`). Leaving is never a decision to throw something away.
 - slot never signs with a profile by itself, except where the key is on the device and the person started the publication.
 - slot never re-signs an app without saying so, and never publishes again by itself after a refusal.
 - Test only with throwaway keys and the test store.

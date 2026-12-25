@@ -22,6 +22,7 @@ Checked on 25 December 2026 against Zapstore's [publishing guide](https://zapsto
 The store decides by itself, from its publisher list and a web of trust score. Nobody reviews by hand. A profile with a history usually passes and a new one usually doesn't.
 
 - slot recommends an existing profile before a new one is made, and again when the store refuses.
+- A permission to upload is asked for once and kept, so looking whether the door is open costs people nothing.
 - For a new profile it writes a complete request and carries on by itself after admission.
 - Zapstore's terms mention a one-time fee. If the server announces one, slot shows the amount and Zapstore's own page. slot takes no part in the payment.
 - Blocked files and profiles lead to Zapstore's public list with the reason.
@@ -40,7 +41,15 @@ The store decides by itself, from its publisher list and a web of trust score. N
 | Thanks (zaps) | Go to the Lightning address on that profile, never to a field in the listing |
 | Comments | Shown on the app's page in slot, with answers |
 
+## Versions
+
+- Phones compare the build number. slot raises it when a file repeats an old one, so people never have to know it exists.
+- The visible version is free text for the store. When a tool always writes the same one, slot counts on (1.0 becomes 1.0.1) and offers the next number for a small fix, something new or a big change (`Versions`).
+- The app's page in slot says which version is live, which one comes next and which ones came before.
+
 ## Looking after an app
+
+- **Already published by this profile:** slot finds these apps when a profile is connected, at every start and every 30 minutes, whichever tool published them. When Zapstore doesn't answer, it says so and looks again after two minutes (`Slot.adoptApps`). For the next version it asks for the app's key file.
 
 - **Already listed from a public source:** slot says so and takes the page over with the first own release.
 - **Changed elsewhere:** releases and texts are compared when the app is opened and every 30 minutes. Local edits are never replaced.

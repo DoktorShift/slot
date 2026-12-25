@@ -7,6 +7,9 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ShortcutInfo
+import android.content.pm.ShortcutManager
+import android.graphics.drawable.Icon
 import android.content.pm.PackageManager
 import android.os.Build
 import dev.slot.core.android.AndroidPlatform
@@ -43,6 +46,12 @@ class SlotApplication : Application() {
         notes.createNotificationChannel(NotificationChannel(NEWS, getString(R.string.channel_news), NotificationManager.IMPORTANCE_DEFAULT).apply { description = getString(R.string.channel_news_about) })
         notes.createNotificationChannel(NotificationChannel(WORK, getString(R.string.channel_work), NotificationManager.IMPORTANCE_LOW).apply { description = getString(R.string.channel_work_about); setShowBadge(false) })
         CarryOn.everyWeek(this)
+        // Offered when slot's icon is held down.
+        runCatching {
+            val add = ShortcutInfo.Builder(this, "add").setShortLabel(getString(R.string.shortcut_add)).setIcon(Icon.createWithResource(this, R.drawable.ic_add))
+                .setIntent(Intent(this, MainActivity::class.java).setAction(ADD)).build()
+            getSystemService(ShortcutManager::class.java).dynamicShortcuts = listOf(add)
+        }
         scope.launch {
             slot.loaded.first { it }
             launch { slot.state.map { s -> s.apps.any { it.job?.moving == true } }.distinctUntilChanged().collect { if (it) CarryOn.now(this@SlotApplication) } }
@@ -54,7 +63,7 @@ class SlotApplication : Application() {
     private suspend fun tell() {
         var before = emptyMap<String, Pair<Boolean, Boolean>>()
         slot.state.collect { s ->
-            val now = s.apps.associate { it.id to ((it.job?.finished == true) to (it.job?.trouble?.automatic == false)) }
+            val now = s.apps.associate { it.id to ((it.job?.finished == true) to (it.job?.trouble?.needsPerson == true)) }
             for (a in s.apps) {
                 val old = before[a.id] ?: continue
                 val new = now.getValue(a.id)
@@ -77,6 +86,7 @@ class SlotApplication : Application() {
         const val NEWS = "news"
         const val WORK = "work"
         const val APP = "dev.slot.app"
+        const val ADD = "dev.slot.ADD"
 
         fun open(context: Context, appId: String?): PendingIntent = PendingIntent.getActivity(
             context, appId.hashCode(), Intent(context, MainActivity::class.java).putExtra(APP, appId).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP),

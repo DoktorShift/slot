@@ -1,7 +1,15 @@
 package dev.slot.ui
 
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.unit.dp
 import dev.slot.core.model.Access
 import dev.slot.core.model.Profile
 import dev.slot.core.model.SlotApp
@@ -15,6 +23,7 @@ import dev.slot.ui.res.*
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
@@ -24,6 +33,9 @@ val LocalUi = staticCompositionLocalOf<Ui> { error("no ui") }
 /** Shared by all screens: where we are, and how to do things that take a moment or may fail. */
 class Ui(val slot: Slot, val host: Host, val scope: CoroutineScope, val snacks: SnackbarHostState) {
     val nav = Navigator()
+
+    /** How much stands at the bottom of the current page, so that messages don't cover it. */
+    var lift by mutableStateOf(0.dp)
 
     /** Runs [block]; whatever goes wrong is explained in one sentence. */
     fun run(block: suspend () -> Unit): Job = scope.launch {
@@ -60,13 +72,15 @@ class Ui(val slot: Slot, val host: Host, val scope: CoroutineScope, val snacks: 
     }
 
     /** Opens an app where it needs attention: its publication, its setup, or its page. */
-    fun openApp(app: SlotApp) = nav.root(
-        when {
+    fun openApp(app: SlotApp, afresh: Boolean = false) {
+        val r = when {
             app.job != null -> Route.Progress(app.id)
             app.draft != null -> Route.Setup(app.id)
             else -> Route.App(app.id)
-        },
-    )
+        }
+        // From a list, back leads to that list. From the sidebar or a notification there is none.
+        if (afresh) nav.root(r) else nav.go(r)
+    }
 
     fun appLink(id: String) = slot.config.appLink(id)
 }
@@ -82,6 +96,8 @@ fun explain(e: Throwable): StringResource = when (e) {
     is SignerProblem -> when (e.kind) {
         SignerProblem.Kind.Silent -> Res.string.trouble_signer_silent
         SignerProblem.Kind.Declined -> Res.string.trouble_signer_declined
+        SignerProblem.Kind.Unreachable -> Res.string.trouble_signer_unreachable
+        SignerProblem.Kind.Altered -> Res.string.trouble_signer_altered
         SignerProblem.Kind.WrongIdentity -> Res.string.trouble_signer_wrong
         SignerProblem.Kind.Missing -> Res.string.connect_error_missing
         SignerProblem.Kind.BadCode -> Res.string.connect_error_code
@@ -96,4 +112,14 @@ fun accessText(p: Profile): StringResource = when (p.access) {
     is Access.Remote -> Res.string.profile_remote
     is Access.PhoneSigner -> Res.string.profile_phone
     Access.Browser -> Res.string.profile_browser
+}
+
+/** Stores what is typed while it is typed, and the last keystroke when the page goes away. */
+@Composable
+fun <T> Keep(value: T, save: suspend (T) -> Unit) {
+    val slot = LocalUi.current.slot
+    val latest by rememberUpdatedState(value)
+    val write by rememberUpdatedState(save)
+    LaunchedEffect(value) { delay(150); slot.keep { write(value) } }
+    DisposableEffect(Unit) { onDispose { val last = latest; val to = write; slot.keep { to(last) } } }
 }

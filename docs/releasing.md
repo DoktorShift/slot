@@ -18,6 +18,17 @@ Keys never go into this folder.
 | Linux | Nothing |
 | Web | Any host with HTTPS that serves `.wasm` as `application/wasm` |
 
+## Store pictures
+
+`store/pictures` shows real screens of slot, hung on its rope. When the screens change, take new ones (1080 pixels wide, with invented data) and render again:
+
+```
+blender -b --factory-startup -P tools/blender/store_pictures.py -- --scene app --screen screen.png --out renders/en-app.png
+python3 tools/blender/store_words.py renders store/pictures
+```
+
+The scenes are `app`, `describe`, `live`, `update` and `home`, once per language, plus `seal` and `banner` without a screen. The headlines are in `store_words.py`, which also keeps every file below Zapstore's 500 KB.
+
 ## The web version
 
 Copy `webApp/build/dist/wasmJs/productionExecutable` to the host. The page already carries its security policy. Two more headers belong on the server: `X-Frame-Options: DENY` (so no other site can put slot in a frame) and `Cache-Control: no-cache` for `index.html`, `start.js` and `slot.js`.

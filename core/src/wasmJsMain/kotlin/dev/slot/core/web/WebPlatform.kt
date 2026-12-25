@@ -140,13 +140,13 @@ private class WebUploader : Uploader {
 private fun hasExtension(): Boolean = js("typeof window.nostr === 'object' && window.nostr !== null")
 private fun extensionKey(): Promise<JsString> = js("window.nostr.getPublicKey()")
 private fun extensionSign(event: String): Promise<JsString?> =
-    js("(() => { const e = JSON.parse(event); delete e.id; delete e.sig; return window.nostr.signEvent(e).then(s => JSON.stringify({...e, ...s}), () => null); })()")
+    js("(() => { const { created_at, kind, tags, content } = JSON.parse(event); const e = { created_at, kind, tags, content }; return window.nostr.signEvent({...e}).then(s => JSON.stringify({...e, ...s}), () => null); })()")
 
 private object ExtensionSigner : DeviceSigner {
     override val access: Access = Access.Browser
     override suspend fun available(): Boolean {
         // Extensions announce themselves shortly after the page loads.
-        repeat(5) { if (hasExtension()) return true; delay(100) }
+        repeat(20) { if (hasExtension()) return true; delay(100) }
         return false
     }
     override suspend fun publicKey(): String = extensionKey().await<JsString>().toString()

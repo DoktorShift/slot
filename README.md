@@ -6,7 +6,7 @@
 
 Maybe you made your app with an AI tool, maybe you wrote it yourself. Either way you now have a file, and you want other people to use it. slot takes that file and puts it on [Zapstore](https://zapstore.dev), a free app store for Android phones.
 
-You don't need an account, an email address or any technical knowledge.
+You don't need any technical knowledge, and slot itself needs no account.
 
 <p align="center"><img src="docs/images/live.png" width="700" alt="slot shows a sloth holding a parcel and the words: Tidewatch is out in the world"></p>
 
@@ -44,7 +44,9 @@ You only do this once. Your Mac asks because this early version isn't registered
 4. **Describe your app.** One sentence and two or three pictures are enough.
 5. **Publish.** slot does the rest and tells you when your app is live. You get a link and a code to share.
 
-If you're new, Zapstore has to let you in first. slot prepares the request for you and carries on by itself once you're in.
+If you're new, Zapstore has to let you in first. slot prepares the request for you and carries on by itself once you're in. The request goes through GitHub, so you need a free account there, once.
+
+**You can stop any time.** Everything you've filled in is saved, and you'll find it on slot's first page.
 
 ## Keep your recovery file safe
 
@@ -57,6 +59,8 @@ Put a copy somewhere else, such as a USB stick or your cloud folder, and write t
 ## Afterwards
 
 - **New version?** Give slot the new file and write what changed. People get the update on their phones.
+- **Which version is live?** All your versions hang on one line, with the live one in colour. Tap one to see what it brought.
+- **Already on Zapstore?** Connect the profile you published with, and slot finds your apps by itself.
 - **Want to change the text or pictures?** Do it any time, without a new file.
 - **Comments?** Read and answer them in slot.
 - **Changed your mind?** You can take your app off the store again.
@@ -76,15 +80,18 @@ An Android phone with Android 10 or newer and the free Zapstore app.
 **Where is my data?**
 On your device. slot has no server. Your app, its description and the name you chose become public when you publish. Nothing else does.
 
+**My profile is in a signer app or a browser extension. Does that work?**
+Yes. Choose *Connect a profile*. Your key stays where it is, and slot asks there for everything at once when you publish.
+
 **Can somebody else publish an update to my app?**
 No. Your app carries a seal that only you have. slot makes it for you and keeps it on your device.
 
-## This is version 0.1.0
+## This is version 0.2.0
 
-It is the first version, and you should know what that means:
+It is still an early version, and you should know what that means:
 
-- It was tested against a copy of Zapstore's server, not yet with a real publication.
-- The Android version hasn't been tried on a phone yet. If you like to be first, it's for you.
+- It was tested against a copy of Zapstore's server and against simulated signer apps, not yet with a real publication.
+- The Android version hasn't been tried on a phone by us yet. If you like to be first, it's for you.
 - Try it with an app you can afford to experiment with first.
 
 Something doesn't work? [Tell us here](../../issues), in your own words.

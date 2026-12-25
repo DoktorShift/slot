@@ -1,5 +1,5 @@
 <resources>
     <color name="slot_icon_bg">#FFF2DC</color>
-    <color name="slot_ground">#FAFBF8</color>
+    <color name="slot_ground">#F3F6F0</color>
     <color name="slot_accent">#5B21B6</color>
 </resources>

@@ -74,7 +74,8 @@ fun ThanksScreen(id: String, state: SlotState) {
     val ui = LocalUi.current
     val p = state.profile(id)
     var changing by remember { mutableStateOf(false) }
-    LaunchedEffect(p == null) { if (p == null) ui.nav.root(Route.Profiles) }
+    val active = LocalActive.current
+    LaunchedEffect(p == null, active) { if (p == null && active) ui.nav.root(Route.Profiles) }
     if (p == null) return
     if (p.lightning.isNotEmpty() && !changing) return Ready(p) { changing = true }
     BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -175,7 +176,7 @@ private fun Steps(p: Profile, modifier: Modifier, onSaved: () -> Unit) {
         Step(2, s(Res.string.thanks_step_copy))
         Step(3, s(Res.string.thanks_step_paste)) {
             Field(text, { text = it.trim().take(320); error = null }, s(Res.string.thanks_address), hint = BuhoGo.EXAMPLE, keyboard = KeyboardType.Email, last = true, onDone = ::save, error = error?.let { s(it) })
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp), itemVerticalAlignment = Alignment.CenterVertically) {
+            Actions {
                 if (text.isBlank()) Primary(s(Res.string.paste), { ui.run { ui.host.paste()?.let { text = it.trim().take(320); error = null } } }, icon = Icons.Copy)
                 else Primary(s(if (unchecked != null && unchecked == text.lowercase()) Res.string.thanks_save_anyway else Res.string.thanks_save), ::save, busy = busy)
             }
@@ -199,7 +200,7 @@ private fun Ready(p: Profile, onChange: () -> Unit) {
                 Text(p.lightning, style = MaterialTheme.typography.titleLarge)
             }
         }
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), itemVerticalAlignment = Alignment.CenterVertically) {
+        Actions {
             Primary(s(Res.string.done), ui.nav::back)
             Quiet(s(Res.string.thanks_change), onChange)
             Quiet(s(Res.string.thanks_stop), { ui.run { if (!ui.slot.editProfile(p.id, p.name, "")) ui.say(Res.string.error_unsent) } })

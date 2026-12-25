@@ -5,4 +5,5 @@
     <string name="channel_work">Publishing</string>
     <string name="channel_work_about">Shown while slot sends an app</string>
     <string name="working">Publishing %1$s</string>
+    <string name="shortcut_add">Add an app</string>
 </resources>

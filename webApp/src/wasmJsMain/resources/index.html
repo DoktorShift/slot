@@ -3,14 +3,23 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
-  <!-- Only slot's own code runs here. It may talk to the store, picture servers and signers, all over encrypted connections. -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; connect-src 'self' https: wss:; img-src 'self' data: blob: https:; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <!-- Only slot's own code runs here, plus what the person's own signer extension brings along. It may talk to the store, picture servers and signers, all over encrypted connections. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' chrome-extension: moz-extension: safari-web-extension:; style-src 'self' 'unsafe-inline'; connect-src 'self' https: wss:; img-src 'self' data: blob: https:; object-src 'none'; base-uri 'none'; form-action 'none'">
   <meta name="referrer" content="no-referrer">
   <meta name="color-scheme" content="light dark">
-  <meta name="theme-color" content="#FAFBF8" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#F3F6F0" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#101A15" media="(prefers-color-scheme: dark)">
-  <meta name="description" content="Publish your Android app and keep it up to date.">
-  <title>slot</title>
+  <title>slot: put your Android app out there</title>
+  <meta name="description" content="You built an app. slot puts it into Zapstore, a free app store for Android, and keeps it up to date there. No technical knowledge needed.">
+  <meta name="application-name" content="slot">
+  <meta name="apple-mobile-web-app-title" content="slot">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="slot">
+  <meta property="og:title" content="You built an app. slot puts it where people can get it.">
+  <meta property="og:description" content="Publish your Android app on Zapstore and keep it up to date. No technical knowledge needed.">
+  <meta property="og:image" content="Slot-512.png">
+  <meta property="og:image:alt" content="slot’s mascot, a sleepy sloth holding a parcel">
+  <meta name="twitter:card" content="summary">
   <link rel="icon" type="image/png" sizes="32x32" href="Slot-32.png">
   <link rel="apple-touch-icon" href="Slot-192.png">
   <link rel="manifest" href="slot.webmanifest">

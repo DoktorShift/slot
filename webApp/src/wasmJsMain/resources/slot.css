@@ -1,4 +1,4 @@
-:root { --ground: #FAFBF8; --ink: #13211B; --accent: #5B21B6; --on: #fff; }
+:root { --ground: #F3F6F0; --ink: #13211B; --accent: #5B21B6; --on: #fff; }
 @media (prefers-color-scheme: dark) { :root { --ground: #101A15; --ink: #E6EEE8; --accent: #C4AAF8; --on: #2C0B69; } }
 html, body { margin: 0; height: 100%; overflow: hidden; background: var(--ground); color: var(--ink); font: 17px/1.5 system-ui, sans-serif; overscroll-behavior: none; }
 #slot { position: fixed; inset: 0; }

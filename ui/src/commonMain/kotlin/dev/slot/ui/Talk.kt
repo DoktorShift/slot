@@ -36,7 +36,7 @@ import kotlinx.coroutines.withContext
 
 /** Comments and thanks from people who use the app, and a way to answer them. */
 @Composable
-fun TalkCard(app: SlotApp, profile: Profile?) {
+fun Talk(app: SlotApp, profile: Profile?) {
     val ui = LocalUi.current
     var round by remember(app.id) { mutableIntStateOf(0) }
     var loading by remember(app.id) { mutableStateOf(true) }
@@ -49,14 +49,14 @@ fun TalkCard(app: SlotApp, profile: Profile?) {
         loading = false
     }
     val t = talk
-    Card(Modifier.fillMaxWidth()) {
+    Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(6.dp)) {
         Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
             Heading(s(Res.string.talk_title), Modifier.weight(1f))
             if (loading) LoadingIndicator(Modifier.size(28.dp))
         }
         if (t == null) {
             if (!loading) FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), itemVerticalAlignment = Alignment.CenterVertically) { Note(s(Res.string.talk_offline)); Quiet(s(Res.string.retry), { round++ }, Flush) }
-            return@Card
+            return@Column
         }
         if (t.thanksSats > 0) Fact(Icons.Heart, s(Res.string.talk_thanks, grouped(t.thanksSats)), Tone.Good)
         if (t.reports.isNotEmpty()) {
@@ -65,7 +65,7 @@ fun TalkCard(app: SlotApp, profile: Profile?) {
         }
         val answers = t.comments.filter { it.fromMe && it.replyTo != null }.groupBy { it.replyTo }
         val open = t.comments.filter { !(it.fromMe && it.replyTo != null) }
-        if (open.isEmpty()) Note(s(Res.string.talk_none), Modifier.padding(top = 6.dp))
+        if (open.isEmpty()) Text(s(Res.string.talk_none), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         open.take(20).forEachIndexed { i, c ->
             if (i > 0) Line()
             Said(app, c, answers[c.id].orEmpty().sortedBy { it.at }, profile) { round++ }

@@ -1,8 +1,8 @@
 package dev.slot.ui
 
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -39,27 +40,33 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import dev.slot.core.io.readAll
 import dev.slot.core.model.Listing
 import dev.slot.core.model.Picture
 import dev.slot.core.model.Profile
+import dev.slot.core.model.SetupNote
 import dev.slot.core.model.SlotApp
 import dev.slot.core.model.SlotState
 import dev.slot.core.platform.PickedFile
-import dev.slot.core.io.readAll
+import dev.slot.core.publish.Versions
 import dev.slot.ui.res.*
-import kotlinx.coroutines.delay
 
 /** Everything still missing before an app can go out, one question at a time. Answered questions never come back. */
 @Composable
 fun SetupScreen(app: SlotApp, state: SlotState) {
     val ui = LocalUi.current
-    var later by remember { mutableStateOf(false) }
+    val later = app.setup.later == state.recovery.secretsVersion
     val profile = state.profile(app.profileId)
     val draft = app.draft
-    LaunchedEffect(app.job, draft) {
+    val active = LocalActive.current
+    LaunchedEffect(app.job, draft, active) {
+        if (!active) return@LaunchedEffect
         if (app.job != null) ui.nav.swap(Route.Progress(app.id)) else if (draft == null) ui.nav.swap(Route.App(app.id))
     }
     if (draft == null || app.job != null) return
@@ -67,7 +74,7 @@ fun SetupScreen(app: SlotApp, state: SlotState) {
     val mustSave = state.recovery.savedAt == null
     when {
         profile == null -> WhoStep(app, state)
-        !state.recovery.current && !later && (mustSave || !app.isPublished) -> Page(footer = null) { RecoverySaver(state, onLater = if (mustSave) null else ({ later = true }), onSaved = {}) }
+        !state.recovery.current && !later && (mustSave || !app.isPublished) -> RecoverySaver(state, onLater = if (mustSave) null else ({ ui.run { ui.slot.editSetup(app.id) { it.copy(later = state.recovery.secretsVersion) } } }), onSaved = {})
         app.isPublished || app.releases.isNotEmpty() -> UpdateStep(app, profile)
         else -> DescribeStep(app, profile)
     }
@@ -76,11 +83,14 @@ fun SetupScreen(app: SlotApp, state: SlotState) {
 @Composable
 private fun WhoStep(app: SlotApp, state: SlotState) {
     val ui = LocalUi.current
-    var chosen by remember { mutableStateOf<String?>(null) }
-    var fresh by remember { mutableStateOf(state.profiles.isEmpty()) }
-    var name by remember { mutableStateOf("") }
+    val begun = remember { app.setup }
+    var chosen by remember { mutableStateOf(begun.profileId?.takeIf { state.profile(it) != null }) }
+    var fresh by remember { mutableStateOf(state.profiles.isEmpty() || begun.fresh == true) }
+    var name by remember { mutableStateOf(begun.name) }
     var picture by remember { mutableStateOf<PickedFile?>(null) }
     var busy by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { begun.picture?.let { kept -> if (picture == null) picture = ui.slot.reopen(kept) } }
+    Keep(Triple(name, chosen, fresh)) { (n, c, f) -> ui.slot.editSetup(app.id) { it.copy(name = n, profileId = c, fresh = f) } }
 
     fun next() {
         if (busy) return
@@ -89,39 +99,30 @@ private fun WhoStep(app: SlotApp, state: SlotState) {
             try {
                 val id = if (fresh) ui.slot.addProfile(ui.slot.signers.create(), name.trim(), picture).id else chosen ?: return@run
                 ui.slot.assign(app.id, id)
+                ui.slot.editSetup(app.id) { SetupNote(later = it.later) }
             } finally {
                 busy = false
             }
         }
     }
-    Page(width = 600.dp) {
+    Page(width = 600.dp, barTitle = s(Res.string.step_profile_title), action = {
+        Actions {
+            Primary(s(Res.string.continue_), ::next, enabled = if (fresh) name.isNotBlank() else chosen != null, busy = busy)
+            Quiet(s(Res.string.profile_have), { ui.nav.go(Route.Connect(app.id)) })
+        }
+    }) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) { Title(s(Res.string.step_profile_title)); Lead(s(Res.string.step_profile_body)) }
         if (state.profiles.isNotEmpty()) Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            for (p in state.profiles) PersonChoice(p, !fresh && chosen == p.id) { chosen = p.id; fresh = false }
-            Choice(fresh, s(Res.string.profile_new), null) { fresh = true }
+            Group {
+                for (p in state.profiles) Choice(!fresh && chosen == p.id, p.name.ifBlank { s(Res.string.unnamed) }, s(accessText(p)), picture = { Avatar(p, 40.dp) }) { chosen = p.id; fresh = false }
+                Choice(fresh, s(Res.string.profile_new), null) { fresh = true }
+            }
             Note(s(Res.string.profile_pick_note))
         }
         if (fresh) {
-            ProfileFields(name, { name = it }, picture, { picture = it }, ::next)
-            Note(s(Res.string.profile_local_note))
+            ProfileFields(name, { name = it }, picture, { file -> picture = file; ui.slot.keep { val kept = ui.slot.icon(file); ui.slot.editSetup(app.id) { it.copy(picture = kept) } } }, ::next)
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { Note(s(Res.string.profile_local_note)); Note(s(Res.string.profile_have_note)) }
         }
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Primary(s(Res.string.continue_), ::next, enabled = if (fresh) name.isNotBlank() else chosen != null, busy = busy)
-            Quiet(s(Res.string.profile_have), { ui.nav.go(Route.Connect(app.id)) }, Modifier.align(Alignment.CenterVertically))
-        }
-        if (fresh) Note(s(Res.string.profile_have_note))
-    }
-}
-
-@Composable
-private fun PersonChoice(p: Profile, on: Boolean, onClick: () -> Unit) = Card(Modifier.fillMaxWidth(), color = if (on) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerLowest, onClick = onClick, padding = 14.dp) {
-    Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
-        Avatar(p, 44.dp)
-        Column(Modifier.weight(1f)) {
-            Text(p.name.ifBlank { s(Res.string.unnamed) }, style = MaterialTheme.typography.titleMedium)
-            Text(s(accessText(p)), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        if (on) Icon(Icons.Check, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.primary)
     }
 }
 
@@ -139,7 +140,7 @@ fun ProfileFields(name: String, onName: (String) -> Unit, picture: PickedFile?, 
             val old = rememberPicture(current?.pictureFile, current?.picture)
             (image ?: old)?.let { Image(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) } ?: Box(contentAlignment = Alignment.Center) { Icon(Icons.Image, null, Modifier.size(26.dp)) }
         }
-        Field(name, { onName(it.take(60)) }, s(Res.string.profile_name), Modifier.weight(1f), last = true, onDone = onDone)
+        Field(name, { onName(it.take(60)) }, s(Res.string.profile_name), Modifier.weight(1f), last = true, onDone = onDone, caps = KeyboardCapitalization.Words)
     }
 }
 
@@ -148,37 +149,45 @@ private fun DescribeStep(app: SlotApp, profile: Profile) {
     val ui = LocalUi.current
     var listing by remember(app.id) { mutableStateOf(app.listing) }
     // Typing is kept as you go, so closing the window loses nothing.
-    LaunchedEffect(listing) { delay(350); if (listing != ui.slot.state.value.app(app.id)?.listing) ui.slot.editListing(app.id, listing) }
+    Keep(listing) { ui.slot.editListing(app.id, it) }
     fun publish() = ui.run { ui.slot.editListing(app.id, listing); ui.slot.publish(app.id); ui.nav.swap(Route.Progress(app.id)) }
+    val more = listOf(discard(app))
     ListingEditor(
-        s(Res.string.step_describe_title), listing, { listing = it }, profile, app.id,
+        s(Res.string.step_describe_title), listing, { listing = it }, profile, app.id, more,
         before = { app.draft?.hints?.takeIf { it.isNotEmpty() }?.let { Hints(app) } },
-    ) {
-        Column {
-            PublishBar(s(Res.string.publish_name, listing.name), profile, listing.name.isNotBlank(), ::publish) { DiscardButton(app) }
-            FlowRow(itemVerticalAlignment = Alignment.CenterVertically) { Quiet(s(Res.string.store_terms), { ui.host.open(ui.slot.config.termsPage) }, Flush); Note(s(Res.string.publish_terms)) }
-        }
-    }
+        after = { Terms(); Note(s(Res.string.kept)) },
+    ) { PublishBar(s(Res.string.publish_name, listing.name), profile, listing.name.isNotBlank(), more, ::publish) }
 }
 
 @Composable
-private fun DiscardButton(app: SlotApp) {
+private fun Terms() {
     val ui = LocalUi.current
-    Quiet(s(Res.string.discard), { ui.run { ui.slot.discardDraft(app.id); ui.nav.root(if (app.isPublished) Route.App(app.id) else Route.Home) } })
+    Text(s(Res.string.publish_terms), Modifier.clip(MaterialTheme.shapes.extraSmall).clickable(role = Role.Button) { ui.host.open(ui.slot.config.termsPage) }.padding(vertical = 4.dp), style = MaterialTheme.typography.bodySmall.copy(textDecoration = TextDecoration.Underline), color = MaterialTheme.colorScheme.onSurfaceVariant)
+}
+
+/** Throws away a file and what was written for it, but only after asking. */
+@Composable
+private fun discard(app: SlotApp): Item {
+    val ui = LocalUi.current
+    var asking by remember { mutableStateOf(false) }
+    if (asking) Dialog(s(Res.string.discard_title), { asking = false }, s(Res.string.discard), {
+        asking = false
+        ui.run { ui.slot.discardDraft(app.id); ui.nav.root(if (app.isPublished) Route.App(app.id) else Route.Home) }
+    }, danger = true) { Lead(s(if (app.isPublished) Res.string.discard_body_live else Res.string.discard_body)) }
+    return Item(s(Res.string.discard), Icons.Trash, danger = true) { asking = true }
 }
 
 /** The name an app goes out under stands right next to the button that sends it. */
 @Composable
-fun PublishBar(text: String, profile: Profile, enabled: Boolean, onClick: () -> Unit, extra: @Composable () -> Unit = {}) = FlowRow(
-    Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically,
-) {
-    Primary(text, onClick, enabled = enabled)
-    Row(horizontalArrangement = Arrangement.spacedBy(9.dp), verticalAlignment = Alignment.CenterVertically) {
-        Avatar(profile, 28.dp)
-        Text(s(Res.string.publish_as, profile.name.ifBlank { s(Res.string.unnamed) }), style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+fun PublishBar(text: String, profile: Profile, enabled: Boolean, more: List<Item> = emptyList(), onClick: () -> Unit) {
+    val name: @Composable () -> Unit = {
+        Row(horizontalArrangement = Arrangement.spacedBy(9.dp), verticalAlignment = Alignment.CenterVertically) {
+            Avatar(profile, 24.dp)
+            Text(s(Res.string.publish_as, profile.name.ifBlank { s(Res.string.unnamed) }), style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
     }
-    Spacer(Modifier.weight(1f))
-    extra()
+    if (LocalCompact.current) Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp), Alignment.CenterHorizontally) { name(); Actions { Primary(text, onClick, enabled = enabled) } }
+    else Row(horizontalArrangement = Arrangement.spacedBy(18.dp), verticalAlignment = Alignment.CenterVertically) { Primary(text, onClick, enabled = enabled); name(); Spacer(Modifier.weight(1f)); More(more) }
 }
 
 /** What the new seal may affect, so nobody finds out from their users. */
@@ -186,10 +195,8 @@ fun PublishBar(text: String, profile: Profile, enabled: Boolean, onClick: () -> 
 private fun Hints(app: SlotApp) {
     val ui = LocalUi.current
     val hints = app.draft?.hints ?: return
-    Banner(Tone.Warn, s(Res.string.hints_title), null) { }
-    Column {
-        for (h in hints) Fact(Icons.Info, hintText(h), Tone.Warn)
-        app.certificate?.let { c -> Quiet(s(Res.string.copy_seal), { ui.copy(fingerprint(c)) }, Flush) }
+    Banner(Tone.Warn, s(Res.string.hints_title), hints.map { hintText(it) }.joinToString("\n")) {
+        app.certificate?.let { c -> Secondary(s(Res.string.copy_seal), { ui.copy(fingerprint(c)) }, icon = Icons.Copy) }
     }
 }
 
@@ -200,18 +207,37 @@ private fun UpdateStep(app: SlotApp, profile: Profile) {
     val ui = LocalUi.current
     val draft = app.draft ?: return
     var notes by remember(draft.file.name) { mutableStateOf(draft.notes) }
-    LaunchedEffect(notes) { delay(350); if (notes != draft.notes) ui.slot.editNotes(app.id, notes) }
-    fun publish() = ui.run { ui.slot.editNotes(app.id, notes); ui.slot.publish(app.id); ui.nav.swap(Route.Progress(app.id)) }
-    Page(width = 660.dp, footer = { PublishBar(s(Res.string.publish_version, draft.versionName), profile, true, ::publish) { DiscardButton(app) } }) {
-        Row(horizontalArrangement = Arrangement.spacedBy(18.dp), verticalAlignment = Alignment.CenterVertically) {
-            AppIcon(app.icon(), app.name, app.id, 64.dp)
-            Title(s(Res.string.update_title, app.name, draft.versionName), Modifier.weight(1f))
+    var version by remember(draft.file.name) { mutableStateOf(draft.versionName) }
+    val taken = Versions.taken(version, draft.versionCode, app.releases)
+    Keep(notes) { ui.slot.editNotes(app.id, it) }
+    Keep(version) { ui.slot.editVersion(app.id, it) }
+    fun publish() = ui.run { ui.slot.editNotes(app.id, notes); ui.slot.editVersion(app.id, version); ui.slot.publish(app.id); ui.nav.swap(Route.Progress(app.id)) }
+    val next = app.live?.versionName?.let { Versions.next(it) }
+    val numbers = if (next == null) emptyList() else listOf(Option(next.fix, next.fix, s(Res.string.version_fix)), Option(next.feature, next.feature, s(Res.string.version_feature)), Option(next.major, next.major, s(Res.string.version_major)))
+    // A number of one's own is the exception, so its field only appears when it is wanted or in use.
+    var own by remember(draft.file.name) { mutableStateOf(numbers.none { it.value == version }) }
+    val compact = LocalCompact.current
+    val more = listOf(discard(app))
+    Page(width = 660.dp, barTitle = s(Res.string.update_title, app.name, version), actions = { if (compact) More(more) }, footer = { PublishBar(s(Res.string.publish_version, version), profile, version.isNotBlank() && !taken, more, ::publish) }) {
+        Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            AppIcon(app.icon(), app.name, app.id, 60.dp)
+            Title(s(Res.string.update_title, app.name, version), Modifier.weight(1f))
         }
-        VersionLine(app.releases.take(8).reversed().map { Tag(it.versionName, formatDate(it.publishedAt, ui.host.locale())) } + Tag(draft.versionName, null, filled = false), tintFor(app.id))
-        if (draft.raisedFrom != null) Banner(Tone.Neutral, null, s(Res.string.update_raised))
+        VersionLine(tagsOf(app, 8) + Tag(version, s(Res.string.version_next), Hang.Next), tintFor(app.id))
         Field(notes, { notes = it.take(4000) }, s(Res.string.update_notes), hint = s(Res.string.update_notes_hint), lines = 4)
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (numbers.isNotEmpty()) {
+                Text(s(Res.string.version_question), style = MaterialTheme.typography.titleSmall)
+                Options(numbers, version, { version = it; own = false })
+            }
+            if (own) Field(version, { version = Versions.clean(it) }, s(Res.string.version_field), error = if (taken) s(Res.string.version_taken, version) else null, caps = KeyboardCapitalization.None, last = true)
+            else if (taken) Note(s(Res.string.version_taken, version), color = MaterialTheme.colorScheme.error)
+            Note(s(if (draft.raisedFrom != null) Res.string.update_raised else Res.string.version_note))
+            if (!own) Quiet(s(Res.string.version_other), { own = true }, Flush)
+        }
         if (draft.hints.isNotEmpty()) Hints(app)
-        Quiet(s(Res.string.edit_listing), { ui.nav.go(Route.Edit(app.id)) }, Flush)
+        Group { Entry(s(Res.string.edit_listing), s(Res.string.edit_with), Icons.Pencil, onClick = { ui.nav.go(Route.Edit(app.id)) }) }
+        Note(s(Res.string.kept))
     }
 }
 
@@ -222,46 +248,51 @@ fun EditScreen(app: SlotApp, state: SlotState) {
     var listing by remember(app.id) { mutableStateOf(app.listing) }
     // While a new version waits, the changed page goes out together with it.
     val together = app.draft != null
-    ListingEditor(s(Res.string.edit_listing), listing, { listing = it }, profile, app.id) {
-        PublishBar(if (together) s(Res.string.save) else s(Res.string.publish_changes), profile, listing.name.isNotBlank() && listing != app.listing, {
+    Keep(listing) { ui.slot.editListing(app.id, it) }
+    val more = listOfNotNull(app.before?.let { old -> Item(s(Res.string.changes_undo), Icons.Undo) { listing = old; ui.slot.keep { ui.slot.undoListing(app.id) } } })
+    ListingEditor(s(Res.string.edit_listing), listing, { listing = it }, profile, app.id, more, after = { Note(s(Res.string.kept)) }) {
+        PublishBar(if (together) s(Res.string.done) else s(Res.string.publish_changes), profile, listing.name.isNotBlank() && (together || app.edited || listing != app.listing), more) {
             ui.run {
                 ui.slot.editListing(app.id, listing)
                 if (together) ui.nav.back() else { ui.slot.publishListing(app.id); ui.nav.swap(Route.Progress(app.id)) }
             }
-        })
+        }
     }
 }
 
 @Composable
-private fun ListingEditor(title: String, l: Listing, set: (Listing) -> Unit, profile: Profile, appId: String, before: @Composable () -> Unit = {}, footer: @Composable () -> Unit) = BoxWithConstraints(Modifier.fillMaxSize()) {
+private fun ListingEditor(title: String, l: Listing, set: (Listing) -> Unit, profile: Profile, appId: String, more: List<Item>, before: @Composable () -> Unit = {}, after: @Composable () -> Unit = {}, footer: @Composable () -> Unit) = BoxWithConstraints(Modifier.fillMaxSize()) {
     val side = maxWidth >= 860.dp
-    Page(width = if (side) 1020.dp else 640.dp, footer = footer) {
+    var looking by remember { mutableStateOf(false) }
+    Page(width = if (side) 1020.dp else 640.dp, barTitle = title, footer = footer, actions = { if (!side) Quiet(s(Res.string.preview), { looking = true }); if (LocalCompact.current) More(more) }) {
         Row(horizontalArrangement = Arrangement.spacedBy(44.dp)) {
-            Column(Modifier.weight(1f), Arrangement.spacedBy(20.dp)) {
+            Column(Modifier.weight(1f), Arrangement.spacedBy(22.dp)) {
                 Title(title)
                 before()
                 Fields(l, set, appId)
+                after()
             }
             if (side) Column(Modifier.width(340.dp).padding(top = 8.dp), Arrangement.spacedBy(10.dp)) { Note(s(Res.string.preview)); StorePreview(l, profile, appId) }
         }
-        if (!side) Column(verticalArrangement = Arrangement.spacedBy(10.dp)) { Note(s(Res.string.preview)); StorePreview(l, profile, appId) }
     }
+    if (looking) Dialog(s(Res.string.preview), { looking = false }) { StorePreview(l, profile, appId) }
 }
 
 @Composable
 private fun Fields(l: Listing, set: (Listing) -> Unit, appId: String) {
     val ui = LocalUi.current
-    var more by remember { mutableStateOf(false) }
+    // What is filled in already is never hidden: it would look lost.
+    var more by remember { mutableStateOf(l.description.isNotBlank() || l.website.isNotBlank() || l.sourceCode.isNotBlank() || l.license.isNotBlank() || l.categories.isNotEmpty()) }
     var adding by remember { mutableStateOf(false) }
     Row(horizontalArrangement = Arrangement.spacedBy(18.dp), verticalAlignment = Alignment.Bottom) {
         val change = s(Res.string.change_icon)
         Surface({ ui.run { ui.host.pick(Pick.Picture).firstOrNull()?.let { f -> ui.slot.icon(f)?.let { set(l.copy(icon = it)) } ?: ui.say(Res.string.error_picture) } } }, Modifier.semantics { contentDescription = change }, shape = MaterialTheme.shapes.medium) { AppIcon(l.icon, l.name, appId, 72.dp) }
-        Field(l.name, { set(l.copy(name = it.take(50))) }, s(Res.string.field_app_name), Modifier.weight(1f))
+        Field(l.name, { set(l.copy(name = it.take(50))) }, s(Res.string.field_app_name), Modifier.weight(1f), caps = KeyboardCapitalization.Words)
     }
     Field(l.summary, { set(l.copy(summary = it.replace('\n', ' ').take(120))) }, s(Res.string.field_summary), hint = s(Res.string.field_summary_hint))
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(s(Res.string.field_pictures), style = MaterialTheme.typography.titleSmall)
-        Row(Modifier.horizontalScroll(rememberScrollState()), Arrangement.spacedBy(10.dp)) {
+        Row(Modifier.bleed().horizontalScroll(rememberScrollState()).padding(horizontal = if (LocalCompact.current) PageEdge else 0.dp), Arrangement.spacedBy(10.dp)) {
             l.pictures.forEachIndexed { i, p -> Shot(p, i, l.pictures.size, { set(l.copy(pictures = l.pictures - p)) }) { by -> set(l.copy(pictures = l.pictures.toMutableList().also { it.add(i + by, it.removeAt(i)) })) } }
             if (l.pictures.size < 8) {
                 val label = s(Res.string.add_picture)
@@ -277,7 +308,7 @@ private fun Fields(l: Listing, set: (Listing) -> Unit, appId: String) {
                             } finally { adding = false }
                         }
                     },
-                    Modifier.size(96.dp, 170.dp).semantics { contentDescription = label }, shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainer, contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    Modifier.size(96.dp, 170.dp).semantics { contentDescription = label }, shape = MaterialTheme.shapes.medium, color = LocalExtra.current.sheet, contentColor = MaterialTheme.colorScheme.primary,
                 ) { Box(contentAlignment = Alignment.Center) { if (adding) LoadingIndicator() else Icon(Icons.Plus, null, Modifier.size(24.dp)) } }
             }
         }
@@ -288,9 +319,9 @@ private fun Fields(l: Listing, set: (Listing) -> Unit, appId: String) {
         Field(l.description, { set(l.copy(description = it.take(8000))) }, s(Res.string.field_description), hint = s(Res.string.field_description_hint), lines = 5)
         Field(l.website, { set(l.copy(website = it.trim())) }, s(Res.string.field_website), hint = "https://", keyboard = KeyboardType.Uri)
         Field(l.sourceCode, { set(l.copy(sourceCode = it.trim())) }, s(Res.string.field_source), hint = "https://", keyboard = KeyboardType.Uri)
-        Field(l.license, { set(l.copy(license = it.trim().take(48))) }, s(Res.string.field_license), hint = "MIT")
+        Field(l.license, { set(l.copy(license = it.trim().take(48))) }, s(Res.string.field_license), hint = "MIT", caps = KeyboardCapitalization.None)
         var words by remember { mutableStateOf(l.categories.joinToString(", ")) }
-        Field(words, { v -> words = v; set(l.copy(categories = v.split(',').map { it.trim().lowercase() }.filter { it.isNotEmpty() }.distinct().take(10))) }, s(Res.string.field_categories), last = true)
+        Field(words, { v -> words = v; set(l.copy(categories = v.split(',').map { it.trim().lowercase() }.filter { it.isNotEmpty() }.distinct().take(10))) }, s(Res.string.field_categories), last = true, caps = KeyboardCapitalization.None)
     }
 }
 
@@ -315,7 +346,7 @@ private fun ratio(p: Picture) = if (p.width > 0 && p.height > 0) (p.width.toFloa
 
 /** How the page will look to people in the store. */
 @Composable
-fun StorePreview(l: Listing, profile: Profile, appId: String) = Surface(Modifier.fillMaxWidth().widthIn(max = 420.dp), shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainerLowest, border = androidx.compose.foundation.BorderStroke(1.dp, LocalExtra.current.hairline)) {
+fun StorePreview(l: Listing, profile: Profile, appId: String) = Surface(Modifier.fillMaxWidth().widthIn(max = 420.dp), shape = MaterialTheme.shapes.extraLarge, color = LocalExtra.current.sheet) {
     Column(Modifier.padding(20.dp), Arrangement.spacedBy(16.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
             AppIcon(l.icon, l.name, appId, 60.dp)

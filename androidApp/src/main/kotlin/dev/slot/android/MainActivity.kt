@@ -12,6 +12,9 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.PersistableBundle
+import android.os.SystemClock
+import android.view.View
+import android.view.ViewTreeObserver
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
@@ -61,6 +64,12 @@ class MainActivity : ComponentActivity() {
             LaunchedEffect(state.settings.theme) { bars(state.settings.theme) }
             SlotWindow(slotApp.slot, host, files.receiveAsFlow(), apps.receiveAsFlow())
         }
+        // The start screen stays until slot has read its records, so nobody sees an empty page for a moment.
+        val content = findViewById<View>(android.R.id.content)
+        content.viewTreeObserver.addOnPreDrawListener(object : ViewTreeObserver.OnPreDrawListener {
+            val until = SystemClock.uptimeMillis() + 2_500
+            override fun onPreDraw(): Boolean = (slotApp.slot.loaded.value || SystemClock.uptimeMillis() > until).also { if (it) content.viewTreeObserver.removeOnPreDrawListener(this) }
+        })
         askForNotes()
     }
 
@@ -71,6 +80,7 @@ class MainActivity : ComponentActivity() {
 
     private fun take(intent: Intent) {
         intent.getStringExtra(SlotApplication.APP)?.let { apps.trySend(it) }
+        if (intent.action == SlotApplication.ADD) apps.trySend("")
         if (intent.action != Intent.ACTION_SEND) return
         @Suppress("DEPRECATION")
         val uri = (if (Build.VERSION.SDK_INT >= 33) intent.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java) else intent.getParcelableExtra(Intent.EXTRA_STREAM)) ?: return
@@ -139,9 +149,7 @@ private class AndroidHost(private val window: MainActivity) : Host {
 
     private fun start(intent: Intent): Boolean = try { window.startActivity(intent); true } catch (_: ActivityNotFoundException) { false } catch (_: SecurityException) { false }
 
-    override fun open(url: String) {
-        if (url.startsWith("https://") || url.startsWith("nostrconnect:")) start(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
-    }
+    override fun open(url: String): Boolean = (url.startsWith("https://") || url.startsWith("nostrconnect:")) && start(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
 
     /** The receive screen where BuhoGO knows the link, the app itself where it is older, its page in the store where it is missing. */
     override fun openBuhoGo() {

@@ -61,7 +61,7 @@ class JourneyTest {
         var clipboard = ""
         override suspend fun pick(what: Pick, several: Boolean): List<PickedFile> = if (several) files.toList().also { files.clear() }.map { DroppedFile(it) } else listOfNotNull(files.removeFirstOrNull()?.let { DroppedFile(it) })
         override suspend fun save(name: String, bytes: ByteArray): Boolean { File(saved, name).writeBytes(bytes); return true }
-        override fun open(url: String) { opened += url }
+        override fun open(url: String): Boolean { opened += url; return true }
         override fun share(text: String) = Unit
         override fun copy(text: String, secret: Boolean) { clipboard = text }
         override fun notify(title: String) = Unit
@@ -155,7 +155,7 @@ class JourneyTest {
             me.tap(t("Check now", "Jetzt prüfen"))
             me.waitFor(t("is out in the world", "ist in der Welt")); me.look("live")
             if (!full) return@runTest runBlocking { slot.takeDown(id); }.also { waitUntil(timeoutMillis = 20_000L) { slot.state.value.app(id)?.removed == true } }
-            me.tap(t("Show a code", "Code zum Scannen")); me.look("code")
+            me.tap(t("Show a code", "Code zum Scannen")); me.look("code"); me.tap(t("Close", "Schließen"))
             me.tap(t("Done", "Fertig")); me.waitFor(t("Ownership", "Eigentum")); me.look("app")
             files += apk
             me.tap(t("Publish an update", "Update veröffentlichen")); me.waitFor(t("Everything fits", "Alles passt")); me.look("update-file")
@@ -163,7 +163,7 @@ class JourneyTest {
             runCatching { me.tap("Publish 1") }.onFailure { me.look("update-stuck"); throw it }
             me.waitFor("is live"); me.look("update-live")
             me.tap("Done"); me.waitFor("Ownership")
-            me.tap("Google"); me.look("google")
+            me.tap("Google"); me.look("google"); me.tap("Close")
             me.tap("Edit page"); me.waitFor("Publish changes"); me.type("In one sentence", "Tides, clear and simple"); me.look("edit")
             me.tap("Publish changes"); me.waitFor("Your changes are live"); me.look("edit-live")
             assertEquals("Tides, clear and simple", runBlocking { slot.catalog.find(id) }!!.listing.summary)
@@ -176,7 +176,7 @@ class JourneyTest {
             runOnIdle { ui!!.nav.root(dev.slot.ui.Route.Settings) }; me.waitFor("Appearance"); me.look("settings")
             files += File(home, "readme.pdf").apply { writeText("%PDF") }
             runOnIdle { ui!!.addFile() }; me.waitFor("That isn’t an Android app"); me.look("wrong-file")
-            runOnIdle { ui!!.nav.root(dev.slot.ui.Route.App(id)) }; me.tap("Take off Zapstore"); me.look("take-down")
+            runOnIdle { ui!!.nav.root(dev.slot.ui.Route.App(id)) }; me.tap("More"); me.tap("Take off Zapstore"); me.look("take-down")
             onAllNodes(hasText("Take off Zapstore") and hasClickAction()).let { it[it.fetchSemanticsNodes().size - 1].performClick() }
             waitUntil(timeoutMillis = 30_000L) { slot.state.value.app(id)?.removed == true }
             me.look("removed")

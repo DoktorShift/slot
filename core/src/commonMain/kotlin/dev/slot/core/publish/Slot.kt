@@ -1,5 +1,6 @@
 package dev.slot.core.publish
 
+import com.vitorpamplona.quartz.nip01Core.relay.sockets.WebsocketBuilder
 import com.vitorpamplona.quartz.nip19Bech32.toNpub
 import com.vitorpamplona.quartz.nip49PrivKeyEnc.Nip49
 import dev.slot.core.apk.AppFacts
@@ -8,11 +9,13 @@ import dev.slot.core.apk.FileKind
 import dev.slot.core.apk.FileProblem
 import dev.slot.core.apk.IconParts
 import dev.slot.core.apk.Inspection
+import dev.slot.core.io.ByteSource
 import dev.slot.core.io.hexToBytes
 import dev.slot.core.io.readAll
 import dev.slot.core.io.sha256
 import dev.slot.core.io.toHex
 import dev.slot.core.model.Access
+import dev.slot.core.model.Checked
 import dev.slot.core.model.Door
 import dev.slot.core.model.Draft
 import dev.slot.core.model.GoogleChoice
@@ -24,9 +27,12 @@ import dev.slot.core.model.Profile
 import dev.slot.core.model.Recovery
 import dev.slot.core.model.Seal
 import dev.slot.core.model.Settings
+import dev.slot.core.model.SetupNote
 import dev.slot.core.model.SlotApp
 import dev.slot.core.model.SlotState
+import dev.slot.core.model.Stop
 import dev.slot.core.model.StoredFile
+import dev.slot.core.model.Trouble
 import dev.slot.core.net.Catalog
 import dev.slot.core.net.Comment
 import dev.slot.core.net.Connected
@@ -35,6 +41,7 @@ import dev.slot.core.net.Feedback
 import dev.slot.core.net.Files
 import dev.slot.core.net.ListedApp
 import dev.slot.core.net.Relays
+import dev.slot.core.net.SignerProblem
 import dev.slot.core.net.Signers
 import dev.slot.core.net.StoreConfig
 import dev.slot.core.net.StoreUnreachable
@@ -48,19 +55,27 @@ import dev.slot.core.platform.linkVaultId
 import dev.slot.core.platform.profileVaultId
 import dev.slot.core.platform.vaultId
 import io.ktor.http.encodeURLParameter
+import kotlin.io.encoding.Base64
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job as CoroutineJob
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
-import kotlin.io.encoding.Base64
 
 /** What has to happen to a file's seal before phones will accept it. */
 enum class SealPlan {
@@ -102,6 +117,9 @@ sealed interface Intake {
     ) : Intake
 }
 
+/** The state of looking for the apps a profile already has on the store. */
+enum class Search { Looking, Done, Unreachable }
+
 /** What became of the saved state when slot started. */
 enum class LoadNotice { None, Restored, Lost }
 
@@ -114,12 +132,17 @@ interface PictureTool {
     suspend fun screenshot(picture: ByteArray): Result?
 }
 
+/** A file from slot's own storage that is treated like one the person picked. */
+class KeptFile(override val name: String, val kept: String, source: ByteSource) : PickedFile, ByteSource by source
+
 /** All of slot's abilities, without any interface. */
 class Slot(
     val platform: Platform,
     val config: StoreConfig,
     private val pictures: PictureTool,
     private val scope: CoroutineScope,
+    /** Other connections than the real ones. Only for tests. */
+    sockets: WebsocketBuilder? = null,
 ) : StateHolder {
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
     private val lock = Mutex()
@@ -131,14 +154,18 @@ class Slot(
     /** Set when the saved state was damaged. The interface tells the person once. */
     val notice = MutableStateFlow(LoadNotice.None)
 
-    val relays = Relays(platform.http, scope)
-    val signers = Signers(platform, relays, config)
+    val relays = Relays(platform.http, scope, sockets)
+    val signers = Signers(platform, relays, config, scope)
     val catalog = Catalog(relays, platform.http, config)
     private val files = Files(platform.http, platform.uploader, config)
     val publisher = Publisher(platform, this, relays, signers, files, catalog, config)
-    private val running = HashSet<String>()
+    private val running = HashMap<String, CoroutineJob>()
     private val refreshed = HashMap<String, Long>()
     private val renewed = HashMap<String, Long>()
+    private val looked = HashMap<String, Long>()
+
+    /** What the last look for a profile's apps on the store brought. Absent until there was one. */
+    val searches = MutableStateFlow<Map<String, Search>>(emptyMap())
 
     /**
      * Reads the saved state. A damaged file never stops slot: it is set aside, and the copy from the
@@ -161,6 +188,9 @@ class Slot(
         // Without a readable state nothing can be told apart from leftovers, so nothing is removed.
         if (notice.value == LoadNotice.None) sweep()
         relays.start()
+        // Someone picked up their phone after slot had stopped waiting. Their approval still counts.
+        scope.launch { signers.late.collect { profileId -> resume(profileId, setOf(Trouble.SignerSilent)) } }
+        scope.launch { for (save in saves) quietly(save) }
         ready.value = true
     }
 
@@ -170,7 +200,7 @@ class Slot(
     private suspend fun sweep() {
         val s = current.value
         val used = s.apps.flatMap { a -> listOfNotNull(a.draft?.file?.name, a.listing.icon?.file?.name) + a.listing.pictures.mapNotNull { it.file?.name } + a.job?.uploads.orEmpty().map { it.file.name } } +
-            s.profiles.mapNotNull { it.pictureFile }
+            s.profiles.mapNotNull { it.pictureFile } + s.checked.map { it.file } + s.apps.mapNotNull { it.setup.picture?.file?.name } + s.apps.flatMap { a -> a.before?.let { b -> (listOfNotNull(b.icon) + b.pictures).mapNotNull { it.file?.name } }.orEmpty() }
         for (name in platform.storage.list()) {
             val ours = name.startsWith("in-") || name.startsWith("app-") || name.startsWith("picture-")
             if (ours && name !in used) runCatching { platform.storage.delete(name) }.onFailure { if (it is CancellationException) throw it }
@@ -281,9 +311,8 @@ class Slot(
                 throw SealFailed(SealFailed.Reason.NotSigned)
             }
             onProgress(0.95f)
-            val sameName = history.any { it.versionName == final.versionName && it.versionCode != final.versionCode }
             val draft = Draft(
-                stored, intake.file.name, facts.kind, if (sameName) "${final.versionName}+${final.versionCode}" else final.versionName, final.versionCode,
+                stored, intake.file.name, facts.kind, Versions.free(final.versionName, final.versionCode, history), final.versionCode,
                 final.minSdk, final.targetSdk, final.abis, final.permissions, verified, final.signature.ancestorHashes,
                 raisedFrom = facts.versionCode.takeIf { raise != null }, sealed = !alreadySealed, hints = if (alreadySealed) emptySet() else facts.hints,
                 notes = intake.existing?.draft?.notes.orEmpty(), addedAt = now,
@@ -304,11 +333,44 @@ class Slot(
                 )
             }
             if (old != null && old != stored.name) platform.storage.delete(old)
+            drop(facts.packageId)
             onProgress(1f)
             return state.value.app(facts.packageId)!!
         } finally {
             platform.storage.delete(incoming)
         }
+    }
+
+    /** One waiting file per app. Copying it can take a moment, so two calls must not overlap. */
+    private val holding = Mutex()
+
+    /**
+     * Keeps a checked file whose setup was left before it began, so that the person finds it again
+     * on the first page, even when the original has been moved or deleted.
+     */
+    suspend fun hold(intake: Intake.Ready) = holding.withLock {
+        val facts = intake.facts
+        val known = state.value.checked.firstOrNull { it.packageId == facts.packageId }
+        if (intake.file is KeptFile && intake.file.kept == known?.file) return@withLock
+        val name = "in-kept-${facts.packageId}-${platform.now()}"
+        try {
+            platform.storage.import(name, intake.file)
+            update { s -> s.copy(checked = s.checked.filter { it.packageId != facts.packageId } + Checked(facts.packageId, name, intake.file.name, facts.name, facts.versionName, platform.now())) }
+        } catch (e: Throwable) {
+            withContext(NonCancellable) { platform.storage.delete(name) }
+            throw e
+        }
+        if (known != null && known.file != name) platform.storage.delete(known.file)
+    }
+
+    /** The waiting file, as if it had just been chosen. Null when it is gone. */
+    suspend fun reopen(checked: Checked): PickedFile? = platform.storage.open(checked.file)?.let { KeptFile(checked.fileName, checked.file, it) }
+
+    /** Forgets a waiting file, because its setup began or the person doesn't want it anymore. */
+    suspend fun drop(packageId: String) = holding.withLock {
+        val old = state.value.checked.firstOrNull { it.packageId == packageId } ?: return@withLock
+        update { s -> s.copy(checked = s.checked - old) }
+        platform.storage.delete(old.file)
     }
 
     private suspend fun describe(name: String): StoredFile {
@@ -339,7 +401,41 @@ class Slot(
     suspend fun screenshot(file: PickedFile): Picture? = pictures.screenshot(file.readAll())?.let { keep(it) }
     suspend fun icon(file: PickedFile): Picture? = pictures.square(file.readAll())?.let { keep(it) }
 
-    suspend fun editListing(id: String, listing: Listing) = update { s -> s.app(id)?.let { s.withApp(it.copy(listing = listing, name = listing.name.ifBlank { it.name }, edited = it.edited || it.listing != listing)) } ?: s }
+    /** Stores the texts as they are typed. Nothing goes out before the person publishes. */
+    suspend fun editListing(id: String, listing: Listing) = update { s ->
+        val a = s.app(id)
+        if (a == null || a.job?.finished == false || a.listing == listing) s else {
+            val before = if (a.isPublished) a.before ?: a.listing.takeIf { !a.edited } else null
+            s.withApp(a.copy(listing = listing, name = listing.name.ifBlank { a.name }, before = before.takeIf { it != listing }, edited = listing != before))
+        }
+    }
+
+    /** Back to what the store shows. */
+    suspend fun undoListing(id: String) = update { s ->
+        val before = s.app(id)?.before ?: return@update s
+        s.withApp(s.app(id)!!.copy(listing = before, name = before.name.ifBlank { s.app(id)!!.name }, before = null, edited = false))
+    }
+
+    /** The version people read. The build number that phones compare stays with the file. */
+    suspend fun editVersion(id: String, name: String) = update { s ->
+        val a = s.app(id)
+        val draft = a?.draft
+        if (draft == null || name.isBlank() || a.job?.finished == false || Versions.taken(name, draft.versionCode, a.releases)) s else s.withApp(a.copy(draft = draft.copy(versionName = Versions.clean(name))))
+    }
+
+    suspend fun editSetup(id: String, change: (SetupNote) -> SetupNote) = update { s -> s.app(id)?.let { s.withApp(it.copy(setup = change(it.setup))) } ?: s }
+
+    /** A picture slot keeps, as if it had just been chosen. */
+    suspend fun reopen(picture: Picture): PickedFile? = picture.file?.let { f -> platform.storage.open(f.name)?.let { KeptFile(f.name, f.name, it) } }
+
+    private val saves = Channel<suspend () -> Unit>(Channel.UNLIMITED)
+
+    /** Stores something in the background, in the order it was asked for, even when the page that asked is gone. */
+    fun keep(save: suspend () -> Unit) { saves.trySend(save) }
+
+    /** Returns once everything asked for so far is stored. */
+    suspend fun saved() { CompletableDeferred<Unit>().also { done -> keep { done.complete(Unit) } }.await() }
+
     suspend fun editNotes(id: String, notes: String) = update { s -> s.app(id)?.let { a -> a.draft?.let { s.withApp(a.copy(draft = it.copy(notes = notes))) } } ?: s }
     suspend fun setGoogle(id: String, choice: GoogleChoice) = update { s -> s.app(id)?.let { s.withApp(it.copy(google = choice)) } ?: s }
     suspend fun setSettings(settings: Settings) = update { it.copy(settings = settings) }
@@ -349,8 +445,14 @@ class Slot(
     suspend fun addProfile(connected: Connected, name: String? = null, picture: PickedFile? = null): Profile {
         state.value.profile(connected.publicKey)?.let { old ->
             // Reconnecting replaces how the profile signs, never who it is.
+            signers.leave(old)
             store(connected)
-            return old.copy(access = connected.access).also { p -> update { it.withProfile(p).copy(recovery = it.recovery.changed()) } }
+            val fresh = old.copy(access = connected.access)
+            update { s -> s.withProfile((s.profile(old.id) ?: old).copy(access = connected.access)).copy(recovery = s.recovery.changed()) }
+            // Whatever waited for the old connection goes on over the new one.
+            interrupt(state.value.apps.filter { it.profileId == old.id && it.job?.stop.asks }.map { it.id })
+            resume(old.id, SIGNER_TROUBLE + Trouble.NotAdmitted)
+            return fresh
         }
         val public = if (name == null) try {
             catalog.profile(connected.publicKey)
@@ -405,34 +507,69 @@ class Slot(
         c.secret?.let { platform.vault.put(if (c.access is Access.Remote) linkVaultId(c.publicKey) else profileVaultId(c.publicKey), it) }
     }
 
-    /** Brings the apps a profile already has on the store into the overview. */
-    suspend fun adoptApps(profileId: String): Int {
-        var count = 0
-        for (id in catalog.publishedBy(profileId)) {
-            if (state.value.app(id) != null) continue
-            val listed = catalog.find(id) ?: continue
-            update { s ->
-                s.withApp(
-                    SlotApp(
-                        id, listed.listing.name.ifBlank { id }, profileId, s.seals.firstOrNull { it.sha256 == listed.certificate }?.id, listed.certificate,
-                        listed.listing, listed.releases, proofUntil = listed.ownerProof(platform.now())?.until, createdAt = platform.now(),
-                    ),
-                )
+    /**
+     * Brings the apps a profile already has on the store into the overview, whichever tool published
+     * them. Null when the store couldn't be asked; [tend] then tries again by itself.
+     */
+    suspend fun adoptApps(profileId: String): Int? {
+        fun note(s: Search) = searches.update { it + (profileId to s) }
+        looked[profileId] = platform.now()
+        if (searches.value[profileId] != Search.Done) note(Search.Looking)
+        try {
+            var count = 0
+            for (id in catalog.publishedBy(profileId)) {
+                val here = state.value.app(id)
+                // Known already, unless it is only a file someone dropped in while the store was out of reach.
+                if (here != null && (here.isPublished || here.removed || here.job?.finished == false || here.profileId.let { it != null && it != profileId })) continue
+                val listed = catalog.find(id) ?: continue
+                if (profileId !in listed.publishers) continue
+                val seal = state.value.seals.firstOrNull { it.sha256 == listed.certificate }?.id
+                val until = listed.ownerProof(platform.now())?.takeIf { it.names(profileId) }?.until
+                update { s ->
+                    val a = s.app(id)
+                    s.withApp(
+                        a?.copy(
+                            profileId = profileId, certificate = a.certificate ?: listed.certificate, releases = Publisher.merge(a.releases, listed.releases), proofUntil = until ?: a.proofUntil,
+                            listing = if (a.edited) a.listing else listed.listing.keeping(a.listing), name = if (a.edited) a.name else listed.listing.name.ifBlank { a.name },
+                        ) ?: SlotApp(id, listed.listing.name.ifBlank { id }, profileId, seal, listed.certificate, listed.listing, listed.releases, proofUntil = until, createdAt = platform.now()),
+                    )
+                }
+                if (here == null) count++
             }
-            count++
+            note(Search.Done)
+            return count
+        } catch (e: Throwable) {
+            // Tried again in two minutes instead of at the next regular look.
+            looked[profileId] = platform.now() - LOOK_EVERY + 120
+            note(Search.Unreachable)
+            if (e is CancellationException || !isNetworkProblem(e)) throw e
+            return null
         }
-        return count
+    }
+
+    /** [adoptApps] without the count, at most every [atLeastEvery] seconds. What went wrong is in [searches]. */
+    suspend fun look(profileId: String, atLeastEvery: Long = 60) {
+        if (platform.now() - (looked[profileId] ?: 0) >= atLeastEvery) quietly { adoptApps(profileId) }
     }
 
     /** Fixes who an app is from. Possible only before its first release. */
-    suspend fun assign(appId: String, profileId: String) = update { s ->
-        val app = s.app(appId)
-        if (app == null || app.isPublished && app.profileId != null || s.profile(profileId) == null) s else s.withApp(app.copy(profileId = profileId))
+    suspend fun assign(appId: String, profileId: String) {
+        val before = state.value.app(appId)?.profileId
+        update { s ->
+            val app = s.app(appId)
+            if (app == null || app.isPublished && app.profileId != null || app.job?.events.orEmpty().any { it.sent } || s.profile(profileId) == null) s else {
+                // A publication that waited for another profile starts over with this one. Approvals don't carry over.
+                val job = app.job?.let { if (it.finished || app.profileId == profileId) it else Job(it.id, it.kind, startedAt = it.startedAt) }
+                s.withApp(app.copy(profileId = profileId, job = job))
+            }
+        }
+        val app = state.value.app(appId) ?: return
+        if (app.profileId != before && app.job?.finished == false) askAgain(appId)
     }
 
     suspend fun removeProfile(id: String): Boolean {
         if (state.value.apps.any { it.profileId == id }) return false
-        signers.forget(id)
+        state.value.profile(id)?.let { signers.leave(it) }
         update { s -> s.copy(profiles = s.profiles.filter { it.id != id }, recovery = s.recovery.changed()) }
         platform.vault.remove(profileVaultId(id))
         platform.vault.remove(linkVaultId(id))
@@ -469,20 +606,48 @@ class Slot(
         scope.launch { workNow(appId) }
     }
 
-    private suspend fun workNow(appId: String) {
-        lock.withLock { if (!running.add(appId)) return }
+    private suspend fun workNow(appId: String) = coroutineScope {
+        val run = launch(start = CoroutineStart.LAZY) { publisher.run(appId) }
+        val mine = lock.withLock { if (appId in running) false else { running[appId] = run; true } }
+        if (!mine) return@coroutineScope run.cancel()
         try {
-            publisher.run(appId)
+            run.join()
         } finally {
-            lock.withLock { running.remove(appId) }
+            run.cancel()
+            withContext(NonCancellable) { lock.withLock { running.remove(appId) } }
         }
     }
 
+    /** Ends runs that wait, for a person or for anything else. What they reached so far is stored. */
+    private suspend fun interrupt(apps: List<String>) {
+        for (id in apps) {
+            lock.withLock { running[id] }?.cancelAndJoin()
+            // The run is over; its place is free a moment later.
+            while (lock.withLock { id in running }) delay(5)
+        }
+    }
+
+    /** Asks the person's signer once more, only for what is still missing. */
+    suspend fun askAgain(appId: String) {
+        if (state.value.app(appId)?.job?.stop.asks) interrupt(listOf(appId))
+        work(appId)
+    }
+
+    /** Continues what stood still because of [reasons], for one profile. */
+    private fun resume(profileId: String, reasons: Set<Trouble>) {
+        for (a in state.value.apps) if (a.profileId == profileId && a.job?.finished == false && (a.job.trouble == null || a.job.trouble in reasons)) work(a.id)
+    }
+
+    private val Stop?.asks get() = this == Stop.Prepare || this == Stop.Admission || this == Stop.Approve || this == Stop.Upload
+
     /** Stops a publication that hasn't reached the store, so its content can be changed. */
-    suspend fun cancelJob(appId: String) = update { s ->
-        val app = s.app(appId)
-        val job = app?.job
-        if (app == null || job == null || job.events.any { it.sent }) s else s.withApp(app.copy(job = null))
+    suspend fun cancelJob(appId: String) {
+        update { s ->
+            val app = s.app(appId)
+            val job = app?.job
+            if (app == null || job == null || job.events.any { it.sent }) s else s.withApp(app.copy(job = null))
+        }
+        if (state.value.app(appId)?.job == null) interrupt(listOf(appId))
     }
 
     suspend fun dismissJob(appId: String) = update { s -> s.app(appId)?.let { a -> if (a.job?.finished == true) s.withApp(a.copy(job = null)) else s } ?: s }
@@ -509,6 +674,7 @@ class Slot(
             renewed[a.id] = now
             quietly { publisher.renewProof(a.id) }
         }
+        for (p in state.value.profiles) if (now - (looked[p.id] ?: 0) >= LOOK_EVERY) quietly { adoptApps(p.id) }
         for (a in state.value.apps) if (now - (refreshed[a.id] ?: 0) >= LOOK_EVERY) quietly { refresh(a.id) }
     }
 
@@ -516,7 +682,13 @@ class Slot(
     fun renewalDue(app: SlotApp) = app.isPublished && app.sealId != null && (app.proofUntil ?: Long.MAX_VALUE) < platform.now() + Publisher.RENEW_BEFORE
 
     /** Renews with the person's approval, for profiles whose key isn't on this device. True when it worked. */
-    suspend fun renew(appId: String): Boolean = quietly { publisher.renewProof(appId) }
+    suspend fun renew(appId: String): Boolean = try {
+        publisher.renewProof(appId)
+        true
+    } catch (e: Throwable) {
+        if (e is CancellationException || e is SignerProblem) throw e
+        false
+    }
 
     private suspend fun quietly(block: suspend () -> Unit): Boolean = try {
         block()
@@ -572,6 +744,7 @@ class Slot(
                         releases = Publisher.merge(a.releases, seen.releases), missing = false, removed = false,
                         certificate = a.certificate ?: seen.certificate,
                         proofUntil = seen.ownerProof(now)?.takeIf { p -> a.profileId?.let(p::names) == true }?.until ?: a.proofUntil,
+                        before = if (a.before != null && seen.publisher == a.profileId) seen.listing.keeping(a.before) else a.before,
                         listing = if (a.edited || a.draft != null || seen.publisher != a.profileId) a.listing else seen.listing.keeping(a.listing),
                     ),
                 )
@@ -646,7 +819,7 @@ class Slot(
         val names = s.apps.flatMap { a -> (listOfNotNull(a.listing.icon) + a.listing.pictures).mapNotNull { it.file?.name } } + s.profiles.mapNotNull { it.pictureFile }
         val images = names.distinct().mapNotNull { n -> platform.storage.open(n)?.let { n to Base64.encode(it.readAll()) } }.toMap()
         // Running jobs and app files stay behind: they belong to this device and can be made again.
-        val portable = s.copy(apps = s.apps.map { it.copy(job = null, draft = null) }, settings = Settings())
+        val portable = s.copy(apps = s.apps.map { it.copy(job = null, draft = null, setup = SetupNote()) }, checked = emptyList(), settings = Settings())
         return RecoveryFile.write(RecoveryContent(platform.now(), portable, secrets, images), password)
     }
 
@@ -685,6 +858,7 @@ class Slot(
     private companion object {
         const val STATE = "slot.json"
         const val BACKUP = "slot-backup.json"
+        val SIGNER_TROUBLE = setOf(Trouble.SignerSilent, Trouble.SignerUnreachable, Trouble.SignerDeclined, Trouble.SignerAltered, Trouble.WrongSigner)
         const val LOOK_EVERY = 30L * 60
         const val RECOVERY_PASSWORD = "recovery/password"
         val SAFE_NAME = Regex("picture-[0-9a-f]{64}\\.[a-z]{3,4}")

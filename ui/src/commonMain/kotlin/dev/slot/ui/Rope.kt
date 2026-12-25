@@ -1,28 +1,14 @@
 package dev.slot.ui
 
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.*
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -33,7 +19,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
@@ -41,8 +32,13 @@ import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -79,37 +75,83 @@ fun RopeLine(modifier: Modifier = Modifier, sag: Dp = 0.dp) {
     Canvas(modifier) { rope(-0.01f, 1.01f, 5.dp.toPx(), sag.toPx(), x.rope, x.ropeShade, 5.dp.toPx()) }
 }
 
-class Tag(val title: String, val note: String?, val filled: Boolean = true)
+/** What a tag on the line stands for. The live version is the one in full colour. */
+enum class Hang { Past, Live, Next }
 
-/** An app's versions, hung on its line. The newest hangs at the end. */
+class Tag(val title: String, val note: String?, val hang: Hang)
+
+/** Lets the rope run off both sides of a phone's screen, past the margin of the page. */
 @Composable
-fun VersionLine(tags: List<Tag>, color: Color, modifier: Modifier = Modifier) {
+internal fun Modifier.bleed(): Modifier {
+    if (!LocalCompact.current) return this
+    val edge = PageEdge
+    return layout { m, c ->
+        val more = edge.roundToPx()
+        val p = m.measure(c.copy(minWidth = c.maxWidth + more * 2, maxWidth = c.maxWidth + more * 2))
+        layout(c.maxWidth, p.height) { p.place(-more, 0) }
+    }
+}
+
+/** Softens the side where the line goes on, so that it doesn't look cut off. A phone's screen edge does that by itself. */
+private fun Modifier.fadeAt(scroll: ScrollState, on: Boolean) = if (!on) this else graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
+    drawContent()
+    val w = 48.dp.toPx()
+    if (scroll.value > 0) drawRect(Brush.horizontalGradient(listOf(Color.Transparent, Color.Black), 0f, w), size = Size(w, size.height), blendMode = BlendMode.DstIn)
+    if (scroll.canScrollForward) drawRect(Brush.horizontalGradient(listOf(Color.Black, Color.Transparent), size.width - w, size.width), Offset(size.width - w, 0f), Size(w, size.height), blendMode = BlendMode.DstIn)
+}
+
+/**
+ * An app's versions, hung on its line in the order they came out. This is the version history, not a picture of it: choosing a tag
+ * ([onChoose]) shows below what that version brought.
+ */
+@Composable
+fun VersionLine(tags: List<Tag>, color: Color, modifier: Modifier = Modifier, chosen: Int = tags.lastIndex, onChoose: ((Int) -> Unit)? = null) {
     val scroll = rememberScrollState(Int.MAX_VALUE)
     val x = LocalExtra.current
+    val c = MaterialTheme.colorScheme
     val calm = LocalCalm.current
-    BoxWithConstraints(modifier.fillMaxWidth()) {
-        val inner = maxOf(maxWidth, 128.dp * tags.size + 48.dp)
-        Box(Modifier.horizontalScroll(scroll)) {
-            Box(Modifier.width(inner).height(132.dp)) {
-                Canvas(Modifier.matchParentSize()) { rope(-0.01f, 1.01f, 12.dp.toPx(), 9.dp.toPx(), x.rope, x.ropeShade, 5.dp.toPx()) }
-                Row(Modifier.matchParentSize().padding(horizontal = 24.dp), Arrangement.spacedBy(20.dp)) {
+    val compact = LocalCompact.current
+    val feel = LocalHapticFeedback.current
+    val wide = if (compact) 104.dp else 112.dp
+    BoxWithConstraints(modifier.bleed().fillMaxWidth()) {
+        val inner = maxOf(maxWidth, (wide + 14.dp) * tags.size + 48.dp)
+        Box(Modifier.fadeAt(scroll, !compact).horizontalScroll(scroll)) {
+            Box(Modifier.width(inner).height(if (onChoose != null) 116.dp else 100.dp)) {
+                Canvas(Modifier.matchParentSize()) {
+                    val top = 9.dp.toPx()
+                    if (compact) rope(-0.01f, 1.01f, top, 8.dp.toPx(), x.rope, x.ropeShade, 5.dp.toPx())
+                    else {
+                        // On a wide page the line hangs between two pegs.
+                        rope(0.008f, 0.992f, top, 8.dp.toPx(), x.rope, x.ropeShade, 5.dp.toPx())
+                        for (t in listOf(0.008f, 0.992f)) { drawCircle(x.ropeShade, 6.dp.toPx(), Offset(t * size.width, top)); drawCircle(x.rope, 3.dp.toPx(), Offset(t * size.width, top)) }
+                    }
+                }
+                Row(Modifier.matchParentSize().padding(horizontal = 24.dp), Arrangement.spacedBy(14.dp)) {
                     tags.forEachIndexed { i, tag ->
-                        val last = i == tags.lastIndex
-                        val swing = remember { Animatable(if (last && !calm) 7f else 0f) }
+                        val on = i == chosen
+                        val swing = remember { Animatable(if (i == tags.lastIndex && !calm) 6f else 0f) }
                         LaunchedEffect(Unit) { swing.animateTo(0f, spring(dampingRatio = 0.18f, stiffness = 28f)) }
+                        // The chosen one is pulled down a little, as if somebody were reading it.
+                        val cord by animateDpAsState(if (on && onChoose != null) 32.dp else 20.dp, spring(dampingRatio = 0.55f, stiffness = 300f))
                         Column(
-                            Modifier.width(108.dp).padding(top = 14.dp).graphicsLayer { rotationZ = swing.value; transformOrigin = TransformOrigin(0.5f, 0f) }
-                                .clearAndSetSemantics { contentDescription = listOfNotNull(tag.title, tag.note).joinToString(", ") },
+                            Modifier.width(wide).padding(top = 11.dp).graphicsLayer { rotationZ = swing.value; transformOrigin = TransformOrigin(0.5f, 0f) },
                             horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
-                            Box(Modifier.width(2.dp).height(22.dp).background(x.rope))
+                            Box(Modifier.width(2.dp).height(cord).background(x.rope))
+                            val shape = RoundedCornerShape(13.dp)
+                            val live = tag.hang == Hang.Live
+                            val fill = when (tag.hang) { Hang.Live -> color; Hang.Past -> x.sheet; Hang.Next -> Color.Transparent }
+                            val ink = if (live) Color.White else c.onSurface
                             Column(
-                                Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(if (tag.filled) color else MaterialTheme.colorScheme.surfaceContainerHigh).padding(horizontal = 10.dp, vertical = 10.dp),
+                                Modifier.fillMaxWidth().clip(shape).background(fill)
+                                    .then(if (tag.hang == Hang.Next) Modifier.border(1.5.dp, x.rope, shape) else Modifier)
+                                    .then(if (onChoose != null) Modifier.selectable(on, role = Role.Tab) { if (!on) { feel.performHapticFeedback(HapticFeedbackType.SegmentTick); onChoose(i) } } else Modifier)
+                                    .semantics(mergeDescendants = true) {}
+                                    .padding(horizontal = 8.dp, vertical = 9.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally,
                             ) {
-                                val on = if (tag.filled) Color.White else MaterialTheme.colorScheme.onSurface
-                                Text(tag.title, color = on, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                tag.note?.let { Text(it, color = on.copy(alpha = 0.82f), style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                                Text(tag.title, color = ink, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                tag.note?.let { Text(it, color = if (live) ink.copy(alpha = 0.86f) else c.onSurfaceVariant, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis) }
                             }
                         }
                     }
@@ -128,8 +170,8 @@ fun JourneyLine(stops: List<String>, reached: Int, within: Float, moving: Boolea
     val goal = if (stops.size < 2) 1f else ((reached + within.coerceIn(0f, 1f)) / (stops.size - 1)).coerceIn(0f, 1f)
     val at by animateFloatAsState(goal, if (calm) tween(200) else spring(dampingRatio = 0.72f, stiffness = 60f))
     val sway = if (moving && !calm) rememberInfiniteTransition().animateFloat(0f, 1f, infiniteRepeatable(tween(3600, easing = LinearEasing), RepeatMode.Restart)).value else 0f
-    BoxWithConstraints(modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = stops.getOrElse(reached) { "" } }) {
-        val edge = 36.dp
+    BoxWithConstraints(modifier.bleed().fillMaxWidth().clearAndSetSemantics { contentDescription = stops.getOrElse(reached) { "" } }) {
+        val edge = if (LocalCompact.current) 52.dp else 36.dp
         val full = maxWidth
         val run = full - edge * 2
         Column {

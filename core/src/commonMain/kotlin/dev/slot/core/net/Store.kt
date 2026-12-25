@@ -4,6 +4,9 @@ package dev.slot.core.net
  * Everything slot needs to know about one app store. Zapstore is the only one today. A later store
  * gets its own implementation behind [dev.slot.core.publish.Publisher]; apps, seals and listings don't change.
  */
+/** How slot introduces itself to signer apps, so that people recognise who is asking. */
+data class About(val name: String, val url: String, val image: String)
+
 data class StoreConfig(
     val name: String,
     val relay: String,
@@ -30,6 +33,9 @@ data class StoreConfig(
     val homeRelays: List<String>,
     /** Where slot meets signer apps that connect by code. */
     val signerRelays: List<String>,
+    /** How long slot waits at the door for a person's signer. Approvals that come later still count while slot is open. */
+    val signerPatienceMs: Long = 10 * 60_000L,
+    val about: About = About("slot", "https://github.com/DoktorShift/slot", "https://raw.githubusercontent.com/DoktorShift/slot/main/docs/images/icon.png"),
 ) {
     fun appLink(packageId: String) = "$appPage/$packageId"
 
@@ -55,7 +61,9 @@ data class StoreConfig(
             pictureServers = listOf("https://blossom.primal.net", "https://blossom.band"),
             commentRelays = listOf("wss://relay.primal.net", "wss://relay.damus.io", "wss://nos.lol"),
             homeRelays = listOf("wss://relay.damus.io", "wss://nos.lol", "wss://relay.primal.net"),
-            signerRelays = listOf("wss://relay.nsec.app", "wss://relay.damus.io"),
+            // Tried before each use, see Relays.delivering. Never one that counts messages per household:
+            // relay.damus.io allows about eight a minute, then bans the address for an hour.
+            signerRelays = listOf("wss://relay.nsec.app", "wss://relay.primal.net", "wss://bucket.coracle.social", "wss://relay.ditto.pub"),
         )
     }
 }
