@@ -37,7 +37,7 @@ You made an Android app, maybe with an AI tool, maybe line by line. slot takes t
 
 **Hear from the people who use it**
 
-- Read comments and answer them
+- Read their comments, answer, and join the conversation
 - Receive small thank-yous straight to your own wallet
 
 slot is free and also runs on Mac.
@@ -93,7 +93,7 @@ Du hast eine Android-App gebaut, vielleicht mit einem KI-Werkzeug, vielleicht Ze
 
 **Hör, was die Leute sagen**
 
-- Lies Kommentare und antworte darauf
+- Lies Kommentare, antworte und rede mit
 - Empfange kleine Dankeschöns direkt in deiner eigenen Wallet
 
 slot ist kostenlos und läuft auch auf dem Mac.

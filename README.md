@@ -42,7 +42,7 @@ You have a project, but nothing you could install on a phone? That's the step wh
 - **No account, no server.** Your work stays on your device until you publish.
 - **You can stop any time.** slot remembers where you were.
 - **Updates are easy.** Add the new file, say what changed, done. You always see which version is live and what came before.
-- **People can answer.** Read their comments, reply, and receive a small thank-you in Bitcoin, straight to your own wallet.
+- **People can answer.** Read what they say about each version, join the conversation, and receive a small thank-you in Bitcoin, straight to your own wallet.
 - **It's free.** slot takes no share of anything.
 
 ## Get slot
@@ -165,7 +165,7 @@ Yes. Choose *Connect a profile*. Your key stays where it is, and slot asks there
 
 </details>
 
-## Good to know about version 0.4.0
+## Good to know about version 0.5.0
 
 slot is young, and you should know what that means:
 
