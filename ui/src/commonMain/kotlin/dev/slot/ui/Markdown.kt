@@ -3,6 +3,8 @@ package dev.slot.ui
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -42,9 +44,11 @@ private fun inline(text: String): AnnotatedString = buildAnnotatedString {
 /** Shows descriptions and notes the way the store does. Covers what people write there; the rest stays readable text. */
 @Composable
 fun Markdown(text: String, modifier: Modifier = Modifier, color: Color = Color.Unspecified, maxBlocks: Int = 40) {
-    val lines = remember(text) { text.lines().map { it.trimEnd() }.filter { it.isNotBlank() } }
+    // An empty line starts a new thought, so it stays visible as a little more room.
+    val lines = remember(text) { text.lines().map { it.trimEnd() }.let { all -> all.indices.filter { all[it].isNotBlank() }.map { i -> all[i] to (i > 0 && all[i - 1].isBlank()) } } }
     Column(modifier, Arrangement.spacedBy(6.dp)) {
-        for (line in lines.take(maxBlocks)) {
+        for ((line, fresh) in lines.take(maxBlocks)) {
+            if (fresh) Spacer(Modifier.height(2.dp))
             val head = HEAD.find(line)
             val bullet = BULLET.find(line)
             val number = NUMBER.find(line)

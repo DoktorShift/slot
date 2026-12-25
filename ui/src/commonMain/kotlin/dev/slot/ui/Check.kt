@@ -25,6 +25,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
@@ -42,6 +43,7 @@ import androidx.compose.ui.unit.dp
 import dev.slot.core.apk.AppFacts
 import dev.slot.core.apk.FileKind
 import dev.slot.core.apk.FileProblem
+import dev.slot.core.apk.Kit
 import dev.slot.core.apk.SealHint
 import dev.slot.core.io.readAll
 import dev.slot.core.platform.PickedFile
@@ -82,9 +84,9 @@ private fun explain(p: FileProblem) = when (p) {
     FileProblem.NotAnApp -> Explanation(Res.string.problem_not_app, Res.string.problem_not_app_body)
     FileProblem.Damaged -> Explanation(Res.string.problem_damaged, Res.string.problem_damaged_body)
     FileProblem.IphoneApp -> Explanation(Res.string.problem_iphone, Res.string.problem_iphone_body)
-    FileProblem.SourceCode -> Explanation(Res.string.problem_source, Res.string.problem_source_body, Res.string.problem_source_prompt)
-    FileProblem.AppSet -> Explanation(Res.string.problem_set, Res.string.problem_set_body)
-    FileProblem.SplitPart -> Explanation(Res.string.problem_split, Res.string.problem_split_body)
+    FileProblem.SourceCode -> Explanation(Res.string.problem_source, Res.string.problem_source_body)
+    FileProblem.AppSet -> Explanation(Res.string.problem_set, Res.string.problem_set_body, Res.string.problem_whole_prompt)
+    FileProblem.SplitPart -> Explanation(Res.string.problem_split, Res.string.problem_split_body, Res.string.problem_whole_prompt)
     FileProblem.NoArm64 -> Explanation(Res.string.problem_arm, Res.string.problem_arm_body, Res.string.problem_arm_prompt)
     FileProblem.NeedsComputer -> Explanation(Res.string.problem_computer, Res.string.problem_computer_body, Res.string.problem_computer_prompt)
     FileProblem.TooLarge -> Explanation(Res.string.problem_large, Res.string.problem_large_body)
@@ -95,7 +97,11 @@ private fun explain(p: FileProblem) = when (p) {
 private fun Unusable(i: Intake.Unusable) {
     val ui = LocalUi.current
     val e = explain(i.problem)
-    Page(centered = true, width = 600.dp, action = { Actions { Primary(s(Res.string.choose_file), ui::addFile) } }) {
+    Page(centered = true, width = 600.dp, action = {
+        // Source code is no mistake but the most common beginning, so the way on comes first.
+        val make: @Composable (Boolean) -> Unit = { first -> val go = { ui.nav.go(Route.Pack()) }; if (first) Primary(s(Res.string.pack_fix), go) else Quiet(s(Res.string.pack_fix), go) }
+        if (i.problem == FileProblem.SourceCode) Actions { make(true); Secondary(s(Res.string.choose_file), ui::addFile) } else Actions { Primary(s(Res.string.choose_file), ui::addFile); if (e.prompt == null) make(false) }
+    }) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(i.fileName, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.MiddleEllipsis)
             Title(s(e.title))
@@ -133,8 +139,9 @@ fun permissionText(permissions: List<String>): String? {
 }
 
 @Composable
-private fun FileIcon(facts: AppFacts, size: Dp) {
-    val image = remember(facts) { facts.icon?.let { runCatching { Pictures.drawIcon(it) }.getOrNull() } }
+private fun FileIcon(facts: AppFacts, kit: Kit?, size: Dp) {
+    val brought by produceState<ImageBitmap?>(null, kit) { value = kit?.icon()?.let { withContext(Dispatchers.Default) { runCatching { decodePicture(it) }.getOrNull() } } }
+    val image = brought ?: remember(facts) { facts.icon?.let { runCatching { Pictures.drawIcon(it) }.getOrNull() } }
     if (image != null) Image(image, null, Modifier.size(size).clip(RoundedCornerShape(size * 0.235f)), contentScale = ContentScale.Crop)
     else AppIcon(null, facts.name, facts.packageId, size)
 }
@@ -171,7 +178,7 @@ private fun Recognised(i: Intake.Ready) {
     val drop = if (useful && progress == null) listOf(Item(s(Res.string.discard), Icons.Trash, danger = true) { settled = true; ui.slot.keep { ui.slot.drop(f.packageId) }; ui.nav.root(Route.Home) }) else emptyList()
     Page(width = 640.dp, barTitle = f.name, actions = { More(drop) }) {
         Row(horizontalArrangement = Arrangement.spacedBy(20.dp), verticalAlignment = Alignment.CenterVertically) {
-            FileIcon(f, 84.dp)
+            FileIcon(f, i.kit, 84.dp)
             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Title(f.name)
                 Text(s(Res.string.version_label, f.versionName.ifBlank { f.versionCode.toString() }), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -188,6 +195,7 @@ private fun Recognised(i: Intake.Ready) {
             Fact(Icons.Phone, s(Res.string.works_on, androidName(maxOf(f.minSdk, ui.slot.config.minSdk))))
             val asks = permissionText(f.permissions)
             Fact(Icons.Seal, if (asks == null) s(Res.string.fact_no_permissions) else s(Res.string.fact_permissions, asks))
+            i.kit?.takeIf { it.hasPage }?.let { Packed(it) }
             if (f.debuggable) Fact(Icons.Info, s(Res.string.fact_debug), Tone.Warn)
         }
 

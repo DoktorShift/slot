@@ -29,6 +29,8 @@ data class Settings(
     val reduceMotion: Boolean = false,
     /** The person put the invitation to receive thanks aside. It stays in the profile, but isn't offered again. */
     val thanksLater: Boolean = false,
+    /** For which app the message to the person's AI was copied, empty for a new one, until a file arrives. */
+    val asked: String? = null,
 )
 
 @Serializable
@@ -168,6 +170,9 @@ data class SetupNote(
 data class Checked(val packageId: String, val file: String, val fileName: String, val appName: String, val versionName: String, val addedAt: Long)
 
 @Serializable
+data class Packed(val listing: Listing, val notes: String = "")
+
+@Serializable
 data class SlotApp(
     val id: String,
     val name: String,
@@ -196,6 +201,8 @@ data class SlotApp(
     val abis: List<String> = emptyList(),
     /** Answers from the setup that have no other place yet. */
     val setup: SetupNote = SetupNote(),
+    /** What the last package brought along. Texts that still read like this were never touched by the person. */
+    val packed: Packed? = null,
     val createdAt: Long = 0,
 ) {
     /** The highest build number people may already have. */

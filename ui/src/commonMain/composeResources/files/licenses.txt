@@ -1,3 +1,5 @@
+slot. Copyright (c) 2026 DoktorShift. Mozilla Public License 2.0 with the Commons Clause: free to use and change, not to sell. Full text and source code: https://github.com/DoktorShift/slot
+
 slot stands on the work of many people. Thank you.
 
 FONTS

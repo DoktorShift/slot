@@ -9,6 +9,10 @@ import dev.slot.core.apk.FileKind
 import dev.slot.core.apk.FileProblem
 import dev.slot.core.apk.IconParts
 import dev.slot.core.apk.Inspection
+import dev.slot.core.apk.Kit
+import dev.slot.core.apk.NotAnArchive
+import dev.slot.core.apk.Zip
+import dev.slot.core.apk.ZipEntry
 import dev.slot.core.io.ByteSource
 import dev.slot.core.io.hexToBytes
 import dev.slot.core.io.readAll
@@ -22,6 +26,7 @@ import dev.slot.core.model.GoogleChoice
 import dev.slot.core.model.Job
 import dev.slot.core.model.JobKind
 import dev.slot.core.model.Listing
+import dev.slot.core.model.Packed
 import dev.slot.core.model.Picture
 import dev.slot.core.model.Profile
 import dev.slot.core.model.Recovery
@@ -114,6 +119,10 @@ sealed interface Intake {
          * than the last one, and slot can't raise it since the app's key isn't on this device.
          */
         val needsBuild: Long? = null,
+        /** Texts and pictures that came along with the app. */
+        val kit: Kit? = null,
+        /** The app itself. Not [file] when that is a package. */
+        val app: ByteSource = file,
     ) : Intake
 }
 
@@ -217,8 +226,35 @@ class Slot(
 
     // Files
 
+    /** Copies of apps that were compressed inside a package. Only the last package is of interest. */
+    private var unpacked = emptyList<String>()
+
+    private suspend fun forgetUnpacked() { val old = unpacked; unpacked = emptyList(); for (name in old) platform.storage.delete(name) }
+
+    private suspend fun unpack(name: String, zip: Zip, e: ZipEntry): ByteSource {
+        zip.plain(e)?.let { return it }
+        if (e.size > AppFile.MAX_APK_BYTES) throw NotAnArchive("${e.name} is too large")
+        unpacked += name
+        platform.storage.import(name, zip.packed(e))
+        return platform.storage.open(name)!!
+    }
+
+    /** The app in a package and what came with it. Null for everything else. */
+    private suspend fun open(file: PickedFile): Pair<Kit, ByteSource>? = try {
+        var zip = Zip.open(file)
+        Kit.wrapped(zip)?.let { zip = Zip.open(unpack("in-unpacked-zip-${platform.now()}", zip, it)) }
+        Kit.find(zip)?.let { it to unpack("in-unpacked-app-${platform.now()}", zip, it.app) }
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: RuntimeException) {
+        // The usual inspection finds the right words for whatever is wrong with it.
+        null
+    }
+
     suspend fun inspect(file: PickedFile): Intake {
-        val facts = when (val seen = AppFile.inspect(file)) {
+        forgetUnpacked()
+        val (kit, app) = open(file) ?: (null to file)
+        val facts = when (val seen = AppFile.inspect(app)) {
             is Inspection.Unusable -> return Intake.Unusable(file.name, seen.problem)
             is Inspection.App -> seen.facts
         }
@@ -231,7 +267,7 @@ class Slot(
         val newest = history(existing, listed).firstOrNull()?.versionCode ?: 0
         val sealHere = state.value.seals.any { it.sha256 == expected } && platform.sealer != null
         val needsBuild = (newest + 1).takeIf { plan == SealPlan.Keep && !sealHere && facts.versionCode <= newest && !claims(existing, listed) }
-        return Intake.Ready(file, facts, plan, existing, listed, lookup.isSuccess, expected, needsBuild)
+        return Intake.Ready(file, facts, plan, existing, listed, lookup.isSuccess, expected, needsBuild, kit, app)
     }
 
     private fun history(existing: SlotApp?, listed: ListedApp?) = Publisher.merge(existing?.releases.orEmpty(), listed?.releases.orEmpty())
@@ -265,7 +301,7 @@ class Slot(
         val facts = intake.facts
         val now = platform.now()
         val incoming = "in-$now-${facts.packageId}"
-        platform.storage.import(incoming, intake.file) { onProgress(0.3f * it / facts.size.coerceAtLeast(1)) }
+        platform.storage.import(incoming, intake.app) { onProgress(0.3f * it / facts.size.coerceAtLeast(1)) }
         try {
             val s = state.value
             val known = s.seals.firstOrNull { it.sha256 == (intake.expected ?: facts.signature?.sha256) } ?: s.seal(intake.existing?.sealId)
@@ -316,30 +352,44 @@ class Slot(
                 stored, intake.file.name, facts.kind, Versions.propose(final.versionName, final.versionCode, history, now, block), final.versionCode,
                 final.minSdk, final.targetSdk, final.abis, final.permissions, verified, final.signature.ancestorHashes,
                 raisedFrom = facts.versionCode.takeIf { raise != null }, sealed = !alreadySealed, hints = if (alreadySealed) emptySet() else facts.hints,
-                notes = intake.existing?.draft?.notes.orEmpty(), addedAt = now,
+                notes = replaced(intake.existing?.draft?.notes.orEmpty(), intake.existing?.packed?.notes, intake.kit?.notes), addedAt = now,
             )
+            val brought = intake.kit?.let { page(it) }
             val old = intake.existing?.draft?.file?.name
-            val icon = if (intake.existing?.listing?.icon == null && intake.listed?.listing?.icon == null) facts.icon?.let { pictures.icon(it) }?.let { keep(it) } else null
+            val icon = if (brought?.icon == null && intake.existing?.listing?.icon == null && intake.listed?.listing?.icon == null) facts.icon?.let { pictures.icon(it) }?.let { keep(it) } else null
             update { st ->
                 val base = st.app(facts.packageId) ?: SlotApp(
                     facts.packageId, facts.name, certificate = intake.listed?.certificate, releases = intake.listed?.releases.orEmpty(),
                     listing = intake.listed?.listing ?: Listing(name = facts.name), createdAt = now, unclaimed = claimsSame,
                 )
+                val begun = if (base.listing.icon == null && icon != null) base.listing.copy(icon = icon) else base.listing
+                // A page that is in the store already belongs to the person. A package only fills its gaps.
+                val shown = history.isNotEmpty() || intake.listed != null
+                val listing = if (brought == null) begun else begun.with(brought, if (shown) null else base.packed?.listing ?: Listing(name = facts.name, icon = icon))
+                val changed = base.isPublished && listing != base.listing
                 st.withApp(
                     base.copy(
-                        releases = history, name = base.listing.name.ifBlank { facts.name }, sealId = seal?.id ?: base.sealId, draft = draft, removed = false,
-                        listing = if (base.listing.icon == null && icon != null) base.listing.copy(icon = icon) else base.listing,
+                        releases = history, name = listing.name.ifBlank { facts.name }, sealId = seal?.id ?: base.sealId, draft = draft, removed = false, listing = listing,
+                        before = if (changed) base.before ?: base.listing.takeIf { !base.edited } else base.before, edited = base.edited || changed,
+                        packed = if (brought != null) Packed(brought, intake.kit.notes) else base.packed,
                         job = base.job?.takeIf { !it.finished && it.kind != JobKind.Release },
                     ),
-                )
+                ).let { it.copy(settings = it.settings.copy(asked = null)) }
             }
             if (old != null && old != stored.name) platform.storage.delete(old)
             drop(facts.packageId)
+            forgetUnpacked()
             onProgress(1f)
             return state.value.app(facts.packageId)!!
         } finally {
             platform.storage.delete(incoming)
         }
+    }
+
+    /** The page from a package, with its pictures in the store's sizes. */
+    private suspend fun page(kit: Kit): Listing {
+        val shots = (0 until kit.pictures).mapNotNull { i -> kit.picture(i)?.let { pictures.screenshot(it) }?.let { keep(it) } }
+        return kit.listing.copy(icon = kit.icon()?.let { pictures.square(it) }?.let { keep(it) }, pictures = shots.distinctBy { it.file?.sha256 })
     }
 
     /** One waiting file per app. Copying it can take a moment, so two calls must not overlap. */
@@ -875,3 +925,13 @@ class Slot(
         val SAFE_NAME = Regex("picture-[0-9a-f]{64}\\.[a-z]{3,4}")
     }
 }
+
+/** What a new package says replaces what the last one said, but never what the person wrote. */
+private fun <T> replaced(now: T, last: T?, new: T?): T = if (new != null && !new.isNothing() && (now.isNothing() || now == last)) new else now
+private fun Any?.isNothing() = this == null || this == "" || this == emptyList<Any>()
+
+private fun Listing.with(new: Listing, last: Listing?) = Listing(
+    replaced(name, last?.name, new.name), replaced(summary, last?.summary, new.summary), replaced(description, last?.description, new.description), replaced(icon, last?.icon, new.icon),
+    replaced(pictures, last?.pictures, new.pictures), replaced(categories, last?.categories, new.categories), replaced(website, last?.website, new.website),
+    replaced(sourceCode, last?.sourceCode, new.sourceCode), replaced(license, last?.license, new.license),
+)

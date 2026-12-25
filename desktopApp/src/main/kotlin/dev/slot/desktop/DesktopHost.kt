@@ -34,7 +34,7 @@ class DesktopHost(private val window: Frame) : Host {
 
     override suspend fun pick(what: Pick, several: Boolean): List<PickedFile> {
         val endings = when (what) {
-            Pick.App -> listOf("apk", "aab")
+            Pick.App -> listOf("apk", "aab", "zip")
             Pick.Picture -> listOf("png", "jpg", "jpeg", "webp")
             Pick.Key -> listOf("jks", "keystore", "p12", "pfx")
             Pick.Recovery -> listOf("slotrecovery")

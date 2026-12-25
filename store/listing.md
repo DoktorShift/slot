@@ -14,6 +14,12 @@ You built an app. slot puts it where people can get it.
 
 You made an Android app, maybe with an AI tool, maybe line by line. slot takes the file, puts it on Zapstore and looks after it from then on.
 
+**No app file yet? Your AI makes it**
+
+- Copy one message from slot and paste it where you built your app
+- Your AI makes the app file, writes the page for the store and takes the pictures
+- Add the package to slot. Everything is filled in, and you can still change all of it
+
 **No technical knowledge needed**
 
 - Choose the file your app tool gave you. slot checks it and tells you in plain words if something is missing
@@ -46,11 +52,11 @@ Leave empty until slot has one.
 
 ## Source code link
 
-https://github.com/DoktorShift/slot (only works for others once the project is public)
+https://github.com/DoktorShift/slot
 
 ## Licence
 
-Leave empty until a licence is chosen.
+MPL-2.0 with Commons Clause
 
 ## Pictures
 

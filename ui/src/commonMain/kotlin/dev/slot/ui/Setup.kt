@@ -158,7 +158,10 @@ private fun DescribeStep(app: SlotApp, profile: Profile) {
     if (naming) NameVersion(app, version, { naming = false }) { ui.run { ui.slot.editVersion(app.id, it) } }
     ListingEditor(
         s(Res.string.step_describe_title), listing, { listing = it }, profile, app.id, more, rows = { Entry(s(Res.string.version_first), version, Icons.Tag, onClick = { naming = true }) },
-        before = { app.draft?.hints?.takeIf { it.isNotEmpty() }?.let { Hints(app) } },
+        before = {
+            if (app.packed != null) Lead(s(Res.string.pack_filled))
+            app.draft?.hints?.takeIf { it.isNotEmpty() }?.let { Hints(app) }
+        },
         after = {
             // Said before the button is pressed, so that the wait is no surprise after it.
             if (profile.admission.door == Door.Closed || profile.made && profile.admission.door == Door.Unknown) Fact(Icons.Clock, s(Res.string.door_soon))

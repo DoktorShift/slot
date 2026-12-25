@@ -2,6 +2,8 @@
 
 slot publishes Android apps to [Zapstore](https://zapstore.dev) and looks after them. It is one Kotlin Multiplatform app for Mac, Windows, Linux, Android and the web. It has no backend: profiles, signing keys, drafts and recovery stay on the person's device.
 
+slot is under the [Mozilla Public License 2.0 with the Commons Clause](LICENSE): free to use and change, not to sell. How to take part is in [CONTRIBUTING.md](CONTRIBUTING.md).
+
 ## What happens when somebody publishes
 
 1. **Read the file.** `AppFile` parses the APK or AAB in plain Kotlin, on every platform: package, version, architectures, permissions, icon, certificate, signing lineage.
@@ -22,7 +24,7 @@ People never see any of these words. Zapstore runs on Nostr, and a "profile" in 
 | `desktopApp`, `androidApp`, `webApp` | Thin shells: windows, file dialogs, notifications, background work |
 | `tools` | Texts, test store, library list, Mac packaging, Blender scenes of the sloth and of the store pictures |
 | `store` | slot's own page on Zapstore: [texts](store/listing.md) and pictures |
-| `docs` | [How slot follows Zapstore](docs/zapstore.md), [how slot asks for signatures](docs/signing.md), [testing](docs/testing.md), [releasing](docs/releasing.md) |
+| `docs` | [How slot follows Zapstore](docs/zapstore.md), [what a package contains](docs/package.md), [how slot asks for signatures](docs/signing.md), [testing](docs/testing.md), [releasing](docs/releasing.md) |
 
 Good places to start reading: `core/.../publish/Slot.kt` (everything the interface can ask for), `publish/Publisher.kt` (the steps above), `net/Catalog.kt` (what the store says), `ui/.../Shell.kt` (navigation).
 

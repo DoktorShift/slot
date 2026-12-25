@@ -195,7 +195,7 @@ val LocalWide = staticCompositionLocalOf { false }
 @Composable
 private fun Sidebar(ui: Ui, state: SlotState, route: Route) {
     val at = when (route) {
-        is Route.App -> route.appId; is Route.Progress -> route.appId; is Route.Setup -> route.appId; is Route.Edit -> route.appId; else -> null
+        is Route.App -> route.appId; is Route.Progress -> route.appId; is Route.Setup -> route.appId; is Route.Edit -> route.appId; is Route.Pack -> route.appId; else -> null
     }
     Column(Modifier.width(256.dp).fillMaxHeight().background(LocalExtra.current.sidebar).windowInsetsPadding(WindowInsets.safeDrawing).padding(horizontal = 12.dp, vertical = 14.dp)) {
         Spacer(Modifier.height(titleBarHeight()))
@@ -328,6 +328,7 @@ private fun Screen(ui: Ui, r: Route) {
     when (r) {
         Route.Home -> HomeScreen(state)
         is Route.Check -> CheckScreen(r.file)
+        is Route.Pack -> PackScreen(r.appId?.let { state.app(it) }, state)
         is Route.Setup -> app(r.appId) { SetupScreen(it, state) }
         is Route.Edit -> app(r.appId) { EditScreen(it, state) }
         is Route.App -> app(r.appId) { AppScreen(it, state) }

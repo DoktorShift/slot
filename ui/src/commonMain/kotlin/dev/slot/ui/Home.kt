@@ -50,7 +50,7 @@ private fun Notice() {
 private fun Arrive(state: SlotState) {
     val ui = LocalUi.current
     val compact = LocalCompact.current
-    val choose: @Composable () -> Unit = { Actions(centered = true) { Primary(s(Res.string.choose_file), ui::addFile, icon = Icons.File) } }
+    val choose: @Composable () -> Unit = { Actions(centered = true) { Primary(s(Res.string.choose_file), ui::addFile, icon = Icons.File); Secondary(packLink(state), { ui.nav.go(Route.Pack()) }) } }
     Page(centered = true, width = 720.dp, back = false, action = choose.takeIf { compact }) {
         Notice()
         HangingSloth(Modifier.fillMaxWidth(), 216.dp)
@@ -72,6 +72,10 @@ private fun Arrive(state: SlotState) {
         }
     }
 }
+
+/** For everyone whose app is still a project. */
+@Composable
+private fun packLink(state: SlotState) = s(if (state.settings.asked == "") Res.string.pack_resume else Res.string.pack_none)
 
 /** The apps, below the profile they belong to as soon as there are several, so nobody has to wonder whose app they are looking at. */
 @Composable
@@ -108,6 +112,7 @@ private fun Apps(state: SlotState) {
             }
             Group { for (a in apps) AppRow(a, state) }
         }
+        Quiet(packLink(state), { ui.nav.go(Route.Pack()) }, Flush)
     }
 }
 

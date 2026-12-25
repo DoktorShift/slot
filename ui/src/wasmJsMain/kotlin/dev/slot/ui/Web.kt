@@ -82,7 +82,7 @@ private fun choose(accept: String, several: Boolean): Promise<JsArray<File>> = j
 private fun download(name: String, bytes: Int8Array): Unit = js("{ const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([bytes])); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); }")
 private fun openTab(url: String): Unit = js("window.open(url, '_blank', 'noopener')")
 private fun canShare(): Boolean = js("!!navigator.share && matchMedia('(pointer: coarse)').matches")
-private fun shareText(text: String): Unit = js("navigator.share({url: text}).catch(() => {})")
+private fun shareText(text: String): Unit = js("navigator.share(/^https?:\\/\\/\\S+$/.test(text) ? {url: text} : {text: text}).catch(() => {})")
 private fun copyText(text: String): Unit = js("navigator.clipboard.writeText(text).catch(() => {})")
 private fun pasteText(): Promise<JsString?> = js("(navigator.clipboard && navigator.clipboard.readText) ? navigator.clipboard.readText().catch(() => null) : Promise.resolve(null)")
 private fun tell(text: String): Unit = js("{ if (document.hidden && 'Notification' in window && Notification.permission === 'granted') new Notification(text); }")
@@ -92,7 +92,7 @@ class WebHost(override val version: String) : Host {
     override val hasShareSheet = canShare()
     override suspend fun pick(what: Pick, several: Boolean): List<PickedFile> {
         val accept = when (what) {
-            Pick.App -> ".apk,.aab,application/vnd.android.package-archive"
+            Pick.App -> ".apk,.aab,.zip,application/zip,application/vnd.android.package-archive"
             Pick.Picture -> "image/png,image/jpeg,image/webp"
             Pick.Key -> ".jks,.keystore,.p12,.pfx"
             Pick.Recovery -> ".slotrecovery"

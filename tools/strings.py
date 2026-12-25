@@ -17,7 +17,7 @@ your_apps|Your apps|Deine Apps
 add_app|Add an app|App hinzufügen
 choose_file|Choose a file|Datei wählen
 arrive_title|Put your app out there|Bring deine App nach draußen
-arrive_body|Choose the file your app tool gave you. It ends in .apk or .aab. It stays on this device until you publish.|Wähle die Datei aus deinem App-Baukasten. Sie endet auf .apk oder .aab und bleibt auf diesem Gerät, bis du sie veröffentlichst.
+arrive_body|Choose the file your app tool gave you. It ends in .apk, .aab or .zip. It stays on this device until you publish.|Wähle die Datei aus deinem App-Baukasten. Sie endet auf .apk, .aab oder .zip und bleibt auf diesem Gerät, bis du sie veröffentlichst.
 arrive_drop|or drop it anywhere in this window|oder zieh sie irgendwo in dieses Fenster
 arrive_known|Been here before?|Schon mal hier gewesen?
 open_recovery|Open a recovery file|Sicherungsdatei öffnen
@@ -95,18 +95,18 @@ problem_damaged_body|The download may have stopped early. Download it again and 
 problem_iphone|That’s an iPhone app|Das ist eine iPhone-App
 problem_iphone_body|Zapstore is for Android. Export the Android version of your app instead.|Zapstore ist für Android. Exportiere stattdessen die Android-Version deiner App.
 problem_source|That’s the source code|Das ist der Quellcode
-problem_source_body|slot needs the finished app. Ask your app tool to build it first.|slot braucht die fertige App. Lass sie zuerst in deinem App-Baukasten bauen.
-problem_source_prompt|Build a signed Android release APK of this app that runs on 64-bit ARM phones, and give me the .apk file to download.|Baue eine signierte Android-Release-APK dieser App für 64-Bit-ARM-Handys und gib mir die .apk-Datei zum Herunterladen.
+problem_source_body|slot needs the finished app. The AI you built it with can make it for you.|slot braucht die fertige App. Die KI, mit der du sie gebaut hast, kann sie für dich machen.
 problem_set|This holds an app in pieces|Hier steckt eine App in Einzelteilen
 problem_set_body|Export one complete .apk or the .aab file instead.|Exportiere stattdessen eine vollständige .apk oder die .aab-Datei.
+problem_whole_prompt|Build one complete, universal release APK that needs no other files, and pack it again.|Baue eine vollständige, universelle Release-APK, die keine weiteren Dateien braucht, und pack sie noch einmal.
 problem_split|This is only part of an app|Das ist nur ein Teil einer App
 problem_split_body|It needs other files to run. Export a “universal” .apk or the .aab file instead.|Zum Laufen braucht sie weitere Dateien. Exportiere eine „universelle“ .apk oder die .aab-Datei.
 problem_arm|This app won’t run on today’s phones|Diese App läuft nicht auf heutigen Handys
 problem_arm_body|It was built without support for 64-bit ARM, which nearly every phone uses.|Sie wurde ohne Unterstützung für 64-Bit-ARM gebaut, das fast jedes Handy nutzt.
-problem_arm_prompt|Build a release APK that includes the arm64-v8a ABI.|Baue eine Release-APK, die die ABI arm64-v8a enthält.
+problem_arm_prompt|Build a release APK that includes the arm64-v8a ABI, and pack it again.|Baue eine Release-APK, die die ABI arm64-v8a enthält, und pack sie noch einmal.
 problem_computer|This version only works next to your computer|Diese Version läuft nur neben deinem Computer
 problem_computer_body|It’s a development build that loads its content from your computer. Build a release version instead.|Es ist ein Entwicklungs-Build, der seine Inhalte von deinem Computer lädt. Baue stattdessen eine Release-Version.
-problem_computer_prompt|Build a standalone Android release APK with the JavaScript bundle included, not a development or debug build.|Baue eine eigenständige Android-Release-APK mit eingebettetem JavaScript-Bundle, keinen Entwicklungs- oder Debug-Build.
+problem_computer_prompt|Build a standalone Android release APK with the JavaScript bundle included, not a development or debug build. Then pack it again.|Baue eine eigenständige Android-Release-APK mit eingebettetem JavaScript-Bundle, keinen Entwicklungs- oder Debug-Build. Pack sie dann noch einmal.
 problem_large|This file is too large for Zapstore|Diese Datei ist zu groß für Zapstore
 problem_large_body|The limit is 500 MB. Large videos and images inside the app are the usual reason.|Das Limit liegt bei 500 MB. Meist liegt es an großen Videos und Bildern in der App.
 problem_package|This app has no ID|Diese App hat keine ID
@@ -537,6 +537,57 @@ version_change|Name it differently|Anders benennen
 description_none|Tell people more. You can also do this later.|Erzähl mehr darüber. Das geht auch später.
 links_title|Links and details|Links und Details
 links_none|Website, source code, licence, keywords|Website, Quellcode, Lizenz, Stichwörter
+pack_file|pack-en.md|pack-de.md
+pack_none|I don’t have a file yet|Ich habe noch keine Datei
+pack_resume|My AI is working on it|Meine KI ist dran
+pack_fix|Let your AI make it|Von deiner KI machen lassen
+pack_next|Have your AI make the next version|Nächste Version von der KI machen lassen
+pack_next_note|You copy one message for it|Du kopierst eine Nachricht für sie
+pack_title|Your AI packs your app|Deine KI packt deine App
+pack_body|You copy one message. The AI you built your app with does the rest: it makes the app file and prepares your page in the store.|Du kopierst eine Nachricht. Die KI, mit der du deine App gebaut hast, macht den Rest: Sie baut die App-Datei und bereitet deine Seite im Store vor.
+pack_next_title|The next version of %1$s|Die nächste Version von %1$s
+pack_next_body|You copy one message. Your AI makes the new app file and writes down what has changed.|Du kopierst eine Nachricht. Deine KI baut die neue App-Datei und schreibt auf, was sich geändert hat.
+pack_turn_title|Now it’s your AI’s turn|Jetzt ist deine KI dran
+pack_turn_body|This can take a while. You can close slot, it remembers where you were.|Das kann eine Weile dauern. Du kannst slot schließen, es merkt sich, wo du warst.
+pack_step_copy|Copy the message|Kopier die Nachricht
+pack_step_copy_body|It’s ready as it is.|Sie ist fertig, so wie sie ist.
+pack_step_copied|Message copied|Nachricht kopiert
+pack_step_paste|Paste it where you built your app|Füg sie dort ein, wo du die App gebaut hast
+pack_step_paste_body|The AI does the work and asks when it needs you.|Die KI macht die Arbeit und fragt, wenn sie dich braucht.
+pack_step_add|Add the package here|Füg das Paket hier hinzu
+pack_step_add_body|One file that ends in .zip, with the app, icon, texts and pictures. You can still change all of it.|Eine Datei, die auf .zip endet, mit App, Icon, Texten und Bildern. Alles davon kannst du noch ändern.
+pack_step_add_web|Do this in slot on a Mac or an Android phone. A browser isn’t a safe place for the key that protects your app.|Das machst du in slot auf einem Mac oder Android-Handy. Ein Browser ist kein sicherer Ort für den Schlüssel, der deine App schützt.
+pack_step_add_next|One file that ends in .zip. Your page in the store stays as it is.|Eine Datei, die auf .zip endet. Deine Seite im Store bleibt, wie sie ist.
+pack_copy|Copy message|Nachricht kopieren
+pack_add|Add package|Paket hinzufügen
+pack_again|Copy again|Noch mal kopieren
+pack_copied|Copied. Now paste it where your AI is.|Kopiert. Füg es jetzt bei deiner KI ein.
+pack_send|Send it to my computer|An meinen Computer schicken
+pack_stuck|Something isn’t working|Etwas klappt nicht
+pack_message|What the message says|Was in der Nachricht steht
+pack_message_note|The package uses Zapstore’s own format, zapstore.yaml. Zapstore’s tool for developers can read it too.|Das Paket benutzt Zapstores eigenes Format, zapstore.yaml. Auch Zapstores Werkzeug für Entwickler kann es lesen.
+pack_stuck_title|What’s wrong?|Woran hängt es?
+pack_stuck_body|Choose what fits. slot copies a reply for your AI.|Wähl, was passt. slot kopiert eine Antwort für deine KI.
+pack_stuck_apk|You only got an .apk? That’s fine too. Add it and fill in the rest in slot.|Du hast nur eine .apk bekommen? Auch gut. Füg sie hinzu und ergänze den Rest in slot.
+stuck_build|My AI can’t build Android apps|Meine KI kann keine Android-Apps bauen
+stuck_build_reply|Then set up the GitHub Actions workflow “Build Android app” that builds the package, as described in step 5. If the project isn’t on GitHub yet, help me with that first. Explain click by click how I start it and where I download the package.|Dann richte den GitHub-Actions-Workflow „Build Android app“ ein, der das Paket baut, wie in Schritt 5 beschrieben. Falls das Projekt noch nicht auf GitHub ist, hilf mir zuerst dabei. Erklär mir Klick für Klick, wie ich ihn starte und wo ich das Paket herunterlade.
+stuck_error|There’s an error while building|Beim Bauen kommt ein Fehler
+stuck_error_reply|The build failed. Read the complete error message, find the cause, fix it and build again. Don’t switch off checks just to make the error disappear. If it fails three times, tell me in plain words what is missing and what I can do.|Der Build ist fehlgeschlagen. Lies die ganze Fehlermeldung, finde die Ursache, behebe sie und bau noch einmal. Schalte keine Prüfungen ab, nur damit der Fehler verschwindet. Wenn es dreimal scheitert, sag mir in einfachen Worten, was fehlt und was ich tun kann.
+stuck_key|It asks for a key or a password|Sie fragt nach einem Schlüssel oder Passwort
+stuck_key_reply|If nobody uses the app yet, you need nothing from me: sign with the standard Android debug key, slot replaces it later. If people already use the app, tell me which key file you need and where it usually is. I won’t type its password into this chat, so read it from a local file that isn’t in Git.|Wenn noch niemand die App benutzt, brauchst du nichts von mir: Signiere mit dem normalen Android-Debug-Schlüssel, slot ersetzt ihn später. Wenn schon Leute die App benutzen, sag mir, welche Schlüsseldatei du brauchst und wo sie normalerweise liegt. Das Passwort tippe ich nicht in diesen Chat, lies es also aus einer lokalen Datei, die nicht in Git ist.
+stuck_broken|The app doesn’t work on my phone|Die App läuft auf meinem Handy nicht richtig
+stuck_broken_reply|The finished app doesn’t work properly on my phone. Ask me what I see. Then find the cause in the release version, not only in the development version, fix it, raise the build number and make the package again.|Die fertige App läuft auf meinem Handy nicht richtig. Frag mich, was ich sehe. Such dann die Ursache in der Release-Version und nicht nur in der Entwicklungsversion, behebe sie, erhöhe die Build-Nummer und mach das Paket noch einmal.
+stuck_page|Texts or pictures are missing|Texte oder Bilder fehlen
+stuck_page_reply|The package isn’t complete. Do step 6 again: write zapstore.yaml with name, summary, description and tags, and add icon.png and real screenshots. If you can’t take screenshots, tell me exactly which screens I should photograph and what to do with the pictures. Then make the ZIP again.|Das Paket ist nicht vollständig. Mach Schritt 6 noch einmal: Schreib zapstore.yaml mit Name, Kurztext, Beschreibung und Suchwörtern und leg icon.png und echte Screenshots dazu. Kannst du keine Screenshots machen, sag mir genau, welche Ansichten ich fotografieren soll und was ich mit den Bildern mache. Mach dann das ZIP noch einmal.
+pack_has|In the package: %1$s|Im Paket: %1$s
+pack_lacks|Not in it: %1$s. You can add that in the next steps.|Nicht dabei: %1$s. Das kannst du in den nächsten Schritten ergänzen.
+pack_word_icon|icon|Icon
+pack_word_text|description|Beschreibung
+pack_word_picture|1 picture|1 Bild
+pack_word_pictures|%1$s pictures|%1$s Bilder
+pack_word_no_pictures|pictures|Bilder
+pack_word_news|what’s new|Neuigkeiten
+pack_filled|This comes from your package. Read it once, because it’s what people will see.|Das kommt aus deinem Paket. Lies es einmal durch, denn genau das sehen die Leute.
 '''
 import html
 en,de=[],[]

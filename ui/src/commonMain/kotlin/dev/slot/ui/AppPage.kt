@@ -91,6 +91,7 @@ fun AppScreen(app: SlotApp, state: SlotState) {
             if (invite) ThanksInvite(profile)
             Group {
                 if (app.isPublished && profile != null && !invite) Entry(s(Res.string.thanks), profile.lightning.ifEmpty { s(Res.string.thanks_none) }, Icons.Heart, onClick = { ui.nav.go(Route.Thanks(profile.id)) })
+                if (app.isPublished) Entry(s(Res.string.pack_next), s(Res.string.pack_next_note), Icons.Box, onClick = { ui.nav.go(Route.Pack(app.id)) })
                 if (app.isPublished) Entry(s(Res.string.google_title), s(googleText(app)), Icons.Phone, onClick = { google = true })
                 Entry(s(Res.string.ownership_title), if (app.sealId == null) s(Res.string.ownership_missing) else app.proofUntil?.let { s(Res.string.ownership_short, formatDate(it, ui.host.locale())) }, Icons.Seal, onClick = { owning = true })
                 if (compact && app.isPublished) Entry(s(Res.string.take_down), icon = Icons.Trash, danger = true, onClick = { removing = true }, trailing = {})

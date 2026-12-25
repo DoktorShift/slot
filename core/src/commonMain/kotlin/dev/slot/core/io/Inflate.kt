@@ -3,6 +3,9 @@ package dev.slot.core.io
 /** Raw DEFLATE decompression (RFC 1951). [expected] is the declared output size and a hard limit. */
 expect fun inflate(data: ByteArray, expected: Int): ByteArray
 
+/** Decompresses [packed] while it is read, so that a large app doesn't have to fit into memory. Can only be read from beginning to end. */
+expect fun inflating(packed: ByteSource, size: Long): ByteSource
+
 class BadDeflate(message: String) : IllegalArgumentException(message)
 
 /** Plain Kotlin DEFLATE for the browser build. */

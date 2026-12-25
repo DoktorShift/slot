@@ -28,3 +28,33 @@ actual fun inflate(data: ByteArray, expected: Int): ByteArray {
         inflater.end()
     }
 }
+
+actual fun inflating(packed: ByteSource, size: Long): ByteSource = object : ByteSource {
+    override val size = size
+    private val inflater = Inflater(true)
+    private var at = 0L
+    private var taken = 0L
+
+    override suspend fun read(offset: Long, length: Int): ByteArray {
+        require(offset == at) { "can only be read from beginning to end" }
+        val out = ByteArray(minOf(length.toLong(), size - at).toInt())
+        var n = 0
+        try {
+            while (n < out.size) {
+                val k = inflater.inflate(out, n, out.size - n)
+                n += k
+                if (k > 0) continue
+                if (inflater.finished() || inflater.needsDictionary()) throw BadDeflate("data ends early")
+                val more = packed.read(taken, 1 shl 16)
+                if (more.isEmpty()) throw BadDeflate("data ends early")
+                taken += more.size
+                inflater.setInput(more)
+            }
+        } catch (e: DataFormatException) {
+            throw BadDeflate(e.message ?: "damaged data")
+        }
+        at += n
+        if (at == size) inflater.end()
+        return out
+    }
+}

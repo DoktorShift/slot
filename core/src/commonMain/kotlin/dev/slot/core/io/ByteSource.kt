@@ -18,6 +18,14 @@ class MemorySource(private val bytes: ByteArray) : ByteSource {
     }
 }
 
+/** A part of a larger source. */
+class Slice(private val whole: ByteSource, private val start: Long, override val size: Long) : ByteSource {
+    init { require(start >= 0 && size >= 0 && start + size <= whole.size) { "part lies outside" } }
+
+    override suspend fun read(offset: Long, length: Int): ByteArray =
+        if (offset >= size) ByteArray(0) else whole.read(start + offset, minOf(length.toLong(), size - offset).toInt())
+}
+
 suspend fun ByteSource.readAll(limit: Long = 64L * 1024 * 1024): ByteArray {
     require(size <= limit) { "source of $size bytes is over the $limit byte limit" }
     return read(0, size.toInt())

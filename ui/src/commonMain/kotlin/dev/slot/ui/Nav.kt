@@ -11,6 +11,8 @@ sealed interface Route {
     data object Home : Route
     /** Reads a file and decides with the person what happens to its seal. */
     class Check(val file: PickedFile) : Route
+    /** A message for the AI that wrote the app. [appId]: the app it makes the next version of. */
+    data class Pack(val appId: String? = null) : Route
     /** Everything between a checked file and pressing publish. */
     data class Setup(val appId: String) : Route
     data class Edit(val appId: String) : Route

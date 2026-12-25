@@ -46,6 +46,7 @@
                 <data android:mimeType="application/octet-stream"/>
                 <data android:mimeType="application/x-authorware-bin"/>
                 <data android:mimeType="application/zip"/>
+                <data android:mimeType="application/x-zip-compressed"/>
             </intent-filter>
         </activity>
         <service

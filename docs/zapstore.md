@@ -45,6 +45,8 @@ Zapstore's terms mention a one-time fee, and the team has announced one for unkn
 | Thanks (zaps) | Go to the Lightning address on that profile, never to a field in the listing |
 | Comments | Shown on the app's page in slot, with answers |
 
+A package from an AI or a build job can bring all of this along in Zapstore's own `zapstore.yaml`. See [package](package.md).
+
 ## Versions
 
 - Phones compare the build number. slot raises it when a file repeats an old one, so people never have to know it exists.

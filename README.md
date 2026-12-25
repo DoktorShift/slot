@@ -1,70 +1,93 @@
-<p align="center"><img src="docs/images/slot.png" width="120" alt=""></p>
+<p align="center"><a href="https://zapstore.dev/apps/dev.slot.android"><img src="store/pictures/en/banner.jpg" alt="Put your app where people find it. A sloth hangs on a rope and holds a phone that shows a published app."></a></p>
 
 <h1 align="center">slot</h1>
 
-<p align="center"><b>You built an app. slot puts it where people can get it.</b></p>
+<p align="center"><b>You built an app. slot puts it where people can get it.</b><br>
+From your AI project to a real app store, without technical knowledge.</p>
 
-Maybe you made your app with an AI tool, maybe you wrote it yourself. Either way you now have a file, and you want other people to use it. slot takes that file and puts it on [Zapstore](https://zapstore.dev), a free app store for Android phones.
+<p align="center">
+<a href="https://zapstore.dev/apps/dev.slot.android"><img src="docs/images/get-it-on-zapstore.png" height="58" alt="Get it on Zapstore"></a>
+</p>
 
-You don't need any technical knowledge, and slot itself needs no account.
+<p align="center"><a href="../../releases/latest"><b>Download for Mac</b></a></p>
 
-<p align="center"><img src="store/pictures/en/banner.jpg" width="820" alt="A sloth hangs on a rope and holds a phone. The phone shows an app that slot has put on Zapstore."></p>
+---
 
-## What you need
+Building an app has become easy. Getting it to other people hasn't: keys, certificates, build numbers, store rules. slot does that part for you. You add your app, say what it does and press publish. A little later it's on [Zapstore](https://zapstore.dev), with its own page, a link to share and updates that reach people's phones.
 
-- **Your app as a file.** Its name ends in `.apk` or `.aab`. In your app tool, look for *Export*, *Build* or *Download app*.
-- **A Mac with an Apple chip (M1 or newer) or an Android phone** (Android 8 or newer).
+**slot is on Zapstore itself. The first app it ever put there was slot.**
 
-Windows and Linux will follow.
+<table>
+<tr>
+<td width="33%"><img src="store/pictures/en/02-describe.jpg" alt="Add the file and say what it does"></td>
+<td width="33%"><img src="store/pictures/en/03-live.jpg" alt="Press publish. slot does the rest"></td>
+<td width="33%"><img src="store/pictures/en/04-update.jpg" alt="Always know which version is live"></td>
+</tr>
+</table>
+
+## No app file yet? Your AI makes it
+
+You have a project, but nothing you could install on a phone? That's the step where most people get stuck, so slot has an answer for it.
+
+1. **Copy one message** from slot.
+2. **Paste it where you built your app.** Your AI turns the project into an Android app, keeps your passwords out of it, writes the store page and takes the pictures. It asks when it needs you.
+3. **Add the package to slot.** Name, icon, description and pictures are filled in. Read it once, change what you like, publish.
+
+<p align="center"><img src="docs/images/your-ai.jpg" alt="Three screens of slot: copy the message, wait for the AI, and the finished page with everything filled in"></p>
+
+## What you get
+
+- **Plain words.** If something is wrong with your app, slot says what, and gives you a sentence for your AI to fix it.
+- **Your app stays yours.** It carries a seal that only you have. Nobody else can replace it, not even us.
+- **No account, no server.** Your work stays on your device until you publish.
+- **You can stop any time.** slot remembers where you were.
+- **Updates are easy.** Add the new file, say what changed, done. You always see which version is live and what came before.
+- **People can answer.** Read their comments, reply, and receive a small thank-you in Bitcoin, straight to your own wallet.
+- **It's free.** slot takes no share of anything.
 
 ## Get slot
 
-Open the [latest release](../../releases/latest) and download the file for your device.
+| Your device | How |
+| --- | --- |
+| **Android phone** (Android 8 or newer) | [Get it on Zapstore](https://zapstore.dev/apps/dev.slot.android). Updates come by themselves |
+| **Mac** with an Apple chip (M1 or newer) | [Download the latest version](../../releases/latest), the file that ends in `.dmg` |
 
-### On a Mac
+Windows and Linux will follow.
 
-1. Download the file that ends in `.dmg` and open it.
-2. Drag slot into your *Applications* folder.
-3. Open slot. The first time, your Mac will say that it can't check who made it. Click **Done**.
-4. Open **System Settings → Privacy & Security**, scroll down and click **Open Anyway** next to slot.
+<details>
+<summary><b>Opening slot on a Mac for the first time</b></summary>
+
+1. Open the `.dmg` file and drag slot into your *Applications* folder.
+2. Open slot. Your Mac will say that it can't check who made it. Click **Done**.
+3. Open **System Settings → Privacy & Security**, scroll down and click **Open Anyway** next to slot.
 
 You only do this once. Your Mac asks because this early version isn't registered with Apple yet.
 
-### On an Android phone
+</details>
 
-1. Download the file that ends in `.apk` and tap it.
-2. If your phone asks, allow your browser to install apps.
-3. Tap **Install**.
+<details>
+<summary><b>Android without Zapstore</b></summary>
+
+The [latest release](../../releases/latest) also has a file that ends in `.apk`. It carries a different seal than the slot on Zapstore, so one can't update the other. Choose one way and stay with it. If you want to switch, save your recovery file first, remove slot, install the other one and open the recovery file there.
+
+</details>
 
 ## Put your first app out there
 
-1. **Add your file.** Drag it onto slot, or choose it. slot checks whether it will run on today's phones. If something is wrong, slot tells you what, and gives you a sentence you can paste into your app tool to fix it.
+1. **Add your file.** Its name ends in `.apk`, `.aab` or `.zip`. slot checks whether it runs on today's phones.
 2. **Say who it's from.** You, your business or your project. People see this name next to your app.
-3. **Save your recovery file.** More on this below. It matters.
+3. **Save your recovery file.** It's your spare key, more below.
 4. **Describe your app.** One sentence and two or three pictures are enough.
-5. **Publish.** slot does the rest and tells you when your app is live. You get a link and a code to share.
+5. **Publish.** You get a link and a code to share.
 
-**The very first time, Zapstore wants to know who you are.** Somebody on its team lets new publishers in, once:
+**The very first time, Zapstore wants to know who you are.** Somebody on its team lets new publishers in, once. slot writes the request, you send it on GitHub with a free account, and slot shows you where things stand. Often that takes a few hours, sometimes a few days. After that, updates and new apps go out right away.
 
-1. slot has written the request for you. You send it on GitHub, where you need a free account.
-2. Zapstore reads it. Often that takes a few hours, sometimes a few days. slot keeps looking and shows you where things stand.
-3. You're in. slot tells you and carries on with your app by itself.
+> **Keep your recovery file safe.** It's the only way back to your apps if you lose your computer or phone. Nobody else has a copy, and nobody can reset its password. Put one on a USB stick or in your cloud folder, and write the password down.
 
-From then on, updates and new apps go out right away. Do you already have a profile you use in other apps? Connect it. One with a history often gets in without asking.
+<details>
+<summary><b>Giving your versions a name</b></summary>
 
-**You can stop any time.** Everything you've filled in is saved, and you'll find it on slot's first page.
-
-## Keep your recovery file safe
-
-When you publish, slot gives you one file and asks you for a password.
-
-> **This file is the only way back to your apps if you lose your computer or phone.** Nobody else has a copy, and nobody can reset the password. Not even us.
-
-Put a copy somewhere else, such as a USB stick or your cloud folder, and write the password down.
-
-## Give your versions a name
-
-People see a name next to every version of your app. You choose how you want to do it, and slot continues from there:
+People see a name next to every version. Choose your way, and slot continues it:
 
 | Your way | How it goes on |
 | --- | --- |
@@ -74,50 +97,90 @@ People see a name next to every version of your app. You choose how you want to 
 | The Bitcoin block | 981549, the newest block at that moment |
 | A name of its own | Spring, Harbour, First light |
 
-You can add a city to any number: 1.0 Amsterdam, then 1.1 Bergen, and so on from A to Z. slot always knows the next one. A word of your own works just as well.
+You can add a city to any number: 1.0 Amsterdam, then 1.1 Bergen, and so on from A to Z. A word of your own works just as well. You can't do anything wrong here: phones notice an update by themselves.
 
-You can't do anything wrong here. The name is only for people. Phones notice an update by themselves.
+</details>
 
-## Afterwards
+## Thank you, Zapstore
 
-- **New version?** Give slot the new file and write what changed. People get the update on their phones.
-- **Which version is live?** All your versions hang on one line, with the live one in colour. Tap one to see what it brought.
-- **Already on Zapstore?** Connect the profile you published with, and slot finds your apps by itself.
-- **Want to change the text or pictures?** Do it any time, without a new file.
-- **Comments?** Read and answer them in slot.
-- **Changed your mind?** You can take your app off the store again.
-- **Somebody wants to thank you?** People can send you a little Bitcoin from your app's page. slot shows you how to get your own address for it, step by step.
+slot would be nothing without [Zapstore](https://zapstore.dev). We think it's one of the best projects to come out of the open internet in years, and it's the reason slot exists.
+
+- **It treats makers well.** You publish under your own name, and what people send you goes straight to you.
+- **It protects the people who install.** Every app shows who made it. The file is examined before it's listed, and your phone checks it again before it installs.
+- **It leaves you alone.** You search the catalogue on your own phone, so nobody sees what you look for.
+- **It belongs to everybody.** The store, its tools and its server are [open source](https://github.com/zapstore), and the catalogue is public.
+
+If you have an Android phone, [get Zapstore](https://zapstore.dev) even if you never publish anything. And if you find an app you love there, send its maker something.
+
+slot is an independent project, not made by Zapstore. We follow [their rules](docs/zapstore.md) as closely as we can.
 
 ## Questions
 
-**What does it cost?**
-slot costs nothing and takes no share of anything. Zapstore's terms mention a one-time fee for some new publishers. If there is one, slot shows it before you decide.
+<details>
+<summary><b>What does it cost?</b></summary>
 
-**Will my app be in the Google Play Store too?**
+slot costs nothing. Zapstore's terms mention a one-time fee for some new publishers. If there is one, slot shows it before you decide.
+
+</details>
+
+<details>
+<summary><b>May I earn money with an app I publish through slot?</b></summary>
+
+Yes, of course. Your app is yours. Only slot itself isn't for sale.
+
+</details>
+
+<details>
+<summary><b>My app is on Zapstore already. Can slot look after it?</b></summary>
+
+Yes. Connect the profile you published it with, and slot finds your apps by itself. For updates it also needs the key your app was sealed with.
+
+</details>
+
+<details>
+<summary><b>Will my app be in the Google Play Store too?</b></summary>
+
 No. slot publishes to Zapstore. Your app can be in both.
 
-**What do people need to install my app?**
+</details>
+
+<details>
+<summary><b>What do people need to install my app?</b></summary>
+
 An Android phone with Android 10 or newer and the free Zapstore app.
 
-**Where is my data?**
-On your device. slot has no server. Your app, its description and the name you chose become public when you publish. Nothing else does. If you name your versions after the Bitcoin block, slot asks mempool.space for its number.
+</details>
 
-**My profile is in a signer app or a browser extension. Does that work?**
+<details>
+<summary><b>Where is my data?</b></summary>
+
+On your device. Your app, its description and the name you chose become public when you publish. Nothing else does. If you name your versions after the Bitcoin block, slot asks mempool.space for its number.
+
+</details>
+
+<details>
+<summary><b>My profile is in a signer app or a browser extension. Does that work?</b></summary>
+
 Yes. Choose *Connect a profile*. Your key stays where it is, and slot asks there for everything at once when you publish.
 
-**Can somebody else publish an update to my app?**
-No. Your app carries a seal that only you have. slot makes it for you and keeps it on your device.
+</details>
 
-## This is version 0.3.0
+## Good to know about version 0.4.0
 
-It is still an early version, and you should know what that means:
+slot is young, and you should know what that means:
 
-- It was tested against a copy of Zapstore's server and against simulated signer apps, not yet with a real publication.
-- The Android version hasn't been tried on a phone by us yet. If you like to be first, it's for you.
-- Try it with an app you can afford to experiment with first.
+- It has published one real app so far: itself. Everything else was tested against a copy of Zapstore's server and simulated signer apps.
+- The message for your AI was tried with two small sample projects, not yet with every kind of project and every AI.
+- We haven't tested the Android version on real phones ourselves yet.
 
-Something doesn't work? [Tell us here](../../issues), in your own words.
+So start with an app you can afford to experiment with. Something doesn't work? [Tell us](../../issues), in your own words.
 
----
+## Look inside, join in
 
-Want to look inside or build it yourself? Read [DEVELOPERS.md](DEVELOPERS.md).
+The whole code is here. [DEVELOPERS.md](DEVELOPERS.md) explains how slot works and how to build it, [CONTRIBUTING.md](CONTRIBUTING.md) how to take part. You can help without writing code, too.
+
+**The licence in plain words** ([full text](LICENSE): Mozilla Public License 2.0 with the Commons Clause):
+
+- **Use slot for free**, for yourself, your business and the apps you earn money with.
+- **Don't sell it.** Not slot, and not a product or service that is mostly slot.
+- **Share what you improve.** You may change slot and pass it on. Publish your changes to it under the same licence, and please send them back here, so that everybody gets them.
