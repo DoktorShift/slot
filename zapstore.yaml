@@ -1,0 +1,69 @@
+# slot's own page on Zapstore: https://zapstore.dev/apps/dev.slot.android
+#
+# This is Zapstore's format. slot reads it, and so does Zapstore's tool zsp.
+# With slot: run tools/zapstore-package.sh and choose the ZIP as the next version.
+# With zsp:  the file in release_source must carry the seal that slot has on Zapstore (ef85a749…). The one from GitHub carries another.
+
+name: Slot
+summary: Slot puts the app you built into an app store, with no technical knowledge needed, and keeps it up to date there.
+description: |
+  You built an app, maybe with an AI tool, maybe by hand. Now you want other people to use it. Give slot the file, and it publishes your app on Zapstore, a free app store for Android.
+
+  - **Checked in plain words:** If something is wrong with your file, slot explains it simply.
+  - **Safely yours:** slot seals your app, so only you can publish updates.
+  - **Quick to update:** Choose the new file, say what changed, done.
+  - **Close to your people:** Read comments, reply, and receive a little Bitcoin as a thank-you.
+  - **Under the right name:** Personal, business and club apps stay neatly apart.
+
+  **No app file yet?** Copy one message from slot and paste it where you built your app. Your AI makes the file, writes the page for the store and takes the pictures. You add the package to slot, and everything is filled in.
+
+  **Versions you understand.** See which one is live, which came before and what comes next. Name them your way: 1, 2, 3, the month, cities from A to Z or the Bitcoin block.
+
+  **Nothing gets lost.** Your keys stay on your device, and one recovery file brings everything back. slot makes sure you have a second copy, and lets you try it before you need it.
+
+  **Already on Nostr?** Use your own profile with a signer app, and slot never sees your key.
+
+  slot is free, needs no account of its own and has no server. It also runs on Mac, Windows and Linux.
+
+  New to Zapstore? Zapstore has to let you in once. slot prepares the request for you.
+
+tags: [android, apk, apps, bitcoin, developer-tools, nostr, publishing, social, zapstore]
+website: https://drshift.dev
+license: LicenseRef-MPL-2.0-Commons-Clause
+# Only once the repository is public. Until then the link would lead nowhere.
+# repository: https://github.com/DoktorShift/slot
+
+icon: ./docs/images/icon.png
+images:
+  - ./store/pictures/en/01-app.jpg
+  - ./store/pictures/en/02-describe.jpg
+  - ./store/pictures/en/03-live.jpg
+  - ./store/pictures/en/04-update.jpg
+  - ./store/pictures/en/05-home.jpg
+  - ./store/pictures/en/06-seal.jpg
+
+release_source: ./build/slot-*-android.apk
+release_notes: ./CHANGELOG.md
+# Everything the page needs is in this file.
+metadata_sources: []
+
+# The Nostr standards slot speaks on Android. The browser signer (07) is only in the versions for computers and the web.
+# Zapstore's proof that a seal belongs to a profile (C1) isn't in the official list yet.
+supported_nips:
+  - "01" # records and relays
+  - "05" # finding a profile by its address
+  - "06" # a profile from its recovery words
+  - "09" # taking an app down
+  - "11" # what a relay says about itself
+  - "19" # npub, nsec, nprofile, nevent
+  - "22" # comments and answers
+  - "44" # encrypted messages to a signer
+  - "46" # signer apps on another device
+  - "49" # a profile's key, locked with a password
+  - "51" # releases as a set
+  - "55" # signer apps on the same phone
+  - "56" # reports from people
+  - "57" # thank-yous in Bitcoin
+  - "65" # where a profile can be found
+  - "82" # apps, releases and files in the store
+  - "B7" # sending files and pictures

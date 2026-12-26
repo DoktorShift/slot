@@ -9,7 +9,7 @@ From your AI project to a real app store, without technical knowledge.</p>
 <a href="https://zapstore.dev/apps/dev.slot.android"><img src="docs/images/get-it-on-zapstore.png" height="58" alt="Get it on Zapstore"></a>
 </p>
 
-<p align="center"><a href="../../releases/latest"><b>Download for Mac</b></a></p>
+<p align="center"><a href="../../releases/latest"><b>Download for Mac, Windows and Linux</b></a></p>
 
 ---
 
@@ -50,20 +50,53 @@ You have a project, but nothing you could install on a phone? That's the step wh
 | Your device | How |
 | --- | --- |
 | **Android phone** (Android 8 or newer) | [Get it on Zapstore](https://zapstore.dev/apps/dev.slot.android). Updates come by themselves |
-| **Mac** with an Apple chip (M1 or newer) | [Download the latest version](../../releases/latest), the file that ends in `.dmg` |
+| **Mac** with an Apple chip (M1 or newer) | [Download the latest version](../../releases/latest), the file that ends in `mac-arm64.dmg` |
+| **Windows** 10 or 11 | [Download the latest version](../../releases/latest), the file that ends in `windows-setup.exe` |
+| **Linux**: Ubuntu, Mint, Debian | [Download the latest version](../../releases/latest), the file that ends in `linux.deb` |
+| **Linux**, any other | [Download the latest version](../../releases/latest), the file that ends in `linux.AppImage` |
 
-Windows and Linux will follow.
+**Your computer will warn you, once.** slot isn't registered with Apple and Microsoft yet, so your computer can't check who made it. Here is how you go on. Only do this for a slot that you downloaded from this page, and take the warning seriously for any other app.
 
-<details>
-<summary><b>Opening slot on a Mac for the first time</b></summary>
+### On a Mac
 
-1. Open the `.dmg` file and drag slot into your *Applications* folder.
-2. Open slot. Your Mac will say that it can't check who made it. Click **Done**.
-3. Open **System Settings → Privacy & Security**, scroll down and click **Open Anyway** next to slot.
+Open the `.dmg` file and drag slot over to *Applications*. Then open slot from there.
 
-You only do this once. Your Mac asks because this early version isn't registered with Apple yet.
+<table>
+<tr>
+<td width="50%"><img src="docs/images/open-on-mac-1.webp" alt="The Mac's warning that slot was not opened. The sloth points at Done"></td>
+<td width="50%"><img src="docs/images/open-on-mac-2.webp" alt="System Settings, Privacy and Security. The sloth points at Open Anyway"></td>
+</tr>
+<tr>
+<td valign="top"><b>1. Click Done</b><br>Not <i>Move to Trash</i>. Your Mac only says that it couldn't check slot.</td>
+<td valign="top"><b>2. Click Open Anyway</b><br>Open <i>System Settings</i>, then <i>Privacy &amp; Security</i>, and scroll down to <i>Security</i>. Confirm with your password.</td>
+</tr>
+</table>
 
-</details>
+No button there? It only stays for about an hour. Open slot once more, then look again.
+
+### On Windows
+
+Open the file you downloaded.
+
+<table>
+<tr>
+<td width="50%"><img src="docs/images/open-on-windows-1.webp" alt="The blue window Windows protected your PC. The sloth points at More info"></td>
+<td width="50%"><img src="docs/images/open-on-windows-2.webp" alt="The same window with more details. The sloth points at Run anyway"></td>
+</tr>
+<tr>
+<td valign="top"><b>1. Click More info</b><br>The button for going on is hidden behind it.</td>
+<td valign="top"><b>2. Click Run anyway</b><br>slot installs itself in about a minute. You don't need an administrator.</td>
+</tr>
+</table>
+
+**Does Windows say that Smart App Control blocked slot?** Then this computer only opens apps that Microsoft knows, and there is no button to go on. Please don't switch that protection off for slot. Use slot on your phone or another computer until it is registered.
+
+### On Linux
+
+- **Ubuntu, Mint, Debian:** open the `.deb` file and choose *Install*. If nothing opens, type `sudo apt install ./` in a terminal, followed by the name of the file.
+- **Any other:** right-click the `.AppImage` file, open its properties, allow it to run as a program, then open it.
+
+Removing slot from any computer never removes your apps, profiles and keys. slot finds them again when you come back.
 
 <details>
 <summary><b>Android without Zapstore</b></summary>
@@ -185,6 +218,7 @@ slot is young, and you should know what that means:
 - It has published one real app so far: itself. Everything else was tested against a copy of Zapstore's server and simulated signer apps.
 - The message for your AI was tried with two small sample projects, not yet with every kind of project and every AI.
 - We haven't tested the Android version on real phones ourselves yet.
+- The versions for Windows and Linux are new. We tried them in simulated systems, not yet on real computers.
 
 So start with an app you can afford to experiment with. Something doesn't work? [Tell us](../../issues), in your own words.
 

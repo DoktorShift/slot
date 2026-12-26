@@ -13,6 +13,7 @@ import com.vitorpamplona.quartz.experimental.nip82SoftwareApps.asset.apkCertific
 import com.vitorpamplona.quartz.experimental.nip82SoftwareApps.asset.filename
 import com.vitorpamplona.quartz.experimental.nip82SoftwareApps.asset.minPlatformVersion
 import com.vitorpamplona.quartz.experimental.nip82SoftwareApps.asset.platforms
+import com.vitorpamplona.quartz.experimental.nip82SoftwareApps.asset.supportedNips
 import com.vitorpamplona.quartz.experimental.nip82SoftwareApps.asset.targetPlatformVersion
 import com.vitorpamplona.quartz.experimental.nip82SoftwareApps.asset.versionCode
 import com.vitorpamplona.quartz.experimental.nip82SoftwareApps.release.platforms
@@ -82,6 +83,7 @@ object Events {
             if (draft.minSdk > 0) minPlatformVersion(draft.minSdk.toString())
             if (draft.targetSdk > 0) targetPlatformVersion(draft.targetSdk.toString())
             filename(publicFileName(packageId, draft.version))
+            supportedNips(draft.nips)
             versionCode(draft.versionCode)
             apkCertificateHash(requireNotNull(draft.certificate) { "the file isn't sealed" })
             // Zapstore's own addition: older certificates of a rotated key.

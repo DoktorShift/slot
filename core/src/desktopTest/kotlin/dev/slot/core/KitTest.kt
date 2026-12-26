@@ -113,7 +113,7 @@ class KitTest {
     @Test
     fun `a second package replaces what the first one said but never what the person wrote`() = runBlocking {
         withTimeout(60_000) {
-            fun kit(name: String, summary: String, notes: String) = pack(name, "slot/app.apk" to app, "slot/zapstore.yaml" to yaml(summary), "slot/icon.png" to png(9), "slot/images/01.png" to png(1), "slot/notes.md" to notes.encodeToByteArray(), "__MACOSX/slot/._app.apk" to png(0))
+            fun kit(name: String, summary: String, notes: String) = pack(name, "slot/app.apk" to app, "slot/zapstore.yaml" to yaml(summary, "supported_nips: [\"46\", \"01\"]"), "slot/icon.png" to png(9), "slot/images/01.png" to png(1), "slot/notes.md" to notes.encodeToByteArray(), "__MACOSX/slot/._app.apk" to png(0))
             val first = slot.accept(assertIs<Intake.Ready>(slot.inspect(kit("one.zip", "First", "- One"))))
             slot.editListing(first.id, first.listing.copy(description = "My own words"))
             val second = slot.accept(assertIs<Intake.Ready>(slot.inspect(kit("two.zip", "Second", "- Two"))))
@@ -123,6 +123,7 @@ class KitTest {
             // A bare app file changes no word.
             val third = slot.accept(assertIs<Intake.Ready>(slot.inspect(DroppedFile(File(home, "tide.apk").apply { writeBytes(app) }))))
             assertEquals(second.listing, third.listing)
+            assertEquals(listOf("01", "46"), third.draft!!.nips, "the next version speaks the same standards")
         }
     }
 
@@ -153,7 +154,7 @@ class KitTest {
             val app = slot.accept(seen)
             println("KIT ${seen.facts.packageId} ${seen.facts.versionName} (${seen.facts.versionCode}), Android ${seen.facts.minSdk} to ${seen.facts.targetSdk}, ${seen.facts.abis}, plan ${seen.plan}, test key ${seen.facts.hasTestSeal}, debuggable ${seen.facts.debuggable}")
             println("KIT permissions ${seen.facts.permissions}")
-            println("KIT resealed ${app.draft!!.sealed}, ${app.listing.pictures.size} pictures, icon ${app.listing.icon != null}, notes ${app.draft!!.notes}")
+            println("KIT resealed ${app.draft!!.sealed}, ${app.listing.pictures.size} pictures, icon ${app.listing.icon != null}, standards ${app.draft!!.nips}, notes ${app.draft!!.notes}")
             println("KIT " + app.listing.copy(icon = null, pictures = emptyList()))
         }
     }
@@ -185,6 +186,8 @@ class KitTest {
         )
         assertEquals(listOf("./assets/screenshot.png"), official["images"])
         assertEquals(listOf("01", "46"), official["supported_nips"])
+        assertEquals(listOf("01", "46"), Page.nips(official))
+        assertEquals(listOf("01", "07", "46", "B7"), Page.nips(Page.read("supported_nips:\n  - NIP-46\n  - 1\n  - \"b7\"\n  - 07 # browser\n  - 01\n  - all of them\n")))
         val l = Page.listing(official)
         assertEquals(listOf("Example", "A short plain-text summary", "Longer **Markdown** description.", "https://zapstore.dev", "https://github.com/zapstore/zsp"), listOf(l.name, l.summary, l.description, l.website, l.sourceCode))
 

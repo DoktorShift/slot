@@ -46,7 +46,8 @@ kotlin {
                 runtimeOnly("com.google.protobuf:protobuf-java-util:3.25.9")
                 runtimeOnly("org.bitbucket.b_c:jose4j:0.9.6")
                 implementation(libs.keyring)
-                val os = System.getProperty("os.name").lowercase().let { if ("mac" in it) "osx" else if ("win" in it) "windows" else "linux" }
+                // Normally for this computer. tools/installers builds the packages for the other systems with -Pslot.for=windows or linux.
+                val os = providers.gradleProperty("slot.for").orNull ?: System.getProperty("os.name").lowercase().let { if ("mac" in it) "osx" else if ("win" in it) "windows" else "linux" }
                 runtimeOnly("com.android.tools.build:aapt2:${libs.versions.aapt2.get()}:$os")
             }
         }

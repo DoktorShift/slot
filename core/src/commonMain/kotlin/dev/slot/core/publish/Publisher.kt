@@ -504,7 +504,7 @@ class Publisher(
                 JobKind.Release -> {
                     val release = Release(
                         draft!!.versionName, draft.versionCode, draft.notes, platform.now(), draft.file.sha256, draft.file.size,
-                        job.events.firstOrNull { it.kind == Kinds.RELEASE }?.id,
+                        job.events.firstOrNull { it.kind == Kinds.RELEASE }?.id, draft.nips,
                     )
                     app.copy(
                         releases = merge(listOf(release), app.releases), certificate = draft.certificate, abis = draft.abis, draft = null,

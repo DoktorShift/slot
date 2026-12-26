@@ -356,6 +356,7 @@ class Slot(
                 final.minSdk, final.targetSdk, final.abis, final.permissions, verified, final.signature.ancestorHashes,
                 raisedFrom = facts.versionCode.takeIf { raise != null }, sealed = !alreadySealed, hints = if (alreadySealed) emptySet() else facts.hints,
                 notes = replaced(intake.existing?.draft?.notes.orEmpty(), intake.existing?.packed?.notes, intake.kit?.notes), addedAt = now,
+                nips = listOfNotNull(intake.kit?.nips, intake.existing?.draft?.nips, history.firstOrNull()?.nips, intake.listed?.releases?.firstOrNull()?.nips).firstOrNull { it.isNotEmpty() }.orEmpty(),
             )
             val brought = intake.kit?.let { page(it) }
             val old = intake.existing?.draft?.file?.name

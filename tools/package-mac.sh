@@ -1,5 +1,5 @@
 #!/bin/sh
-# Builds slot for this Mac and puts it into a .dmg. Without an Apple certificate the app is only signed for itself,
+# Builds slot for this Mac and puts it into a .dmg. Called by tools/installers/build.sh, which prepares the pictures. Without an Apple certificate the app is only signed for itself,
 # so macOS asks people once before they can open it.
 set -e
 cd "$(dirname "$0")/.."
@@ -16,8 +16,6 @@ plist="$stage/slot.app/Contents/Info.plist"
 /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $version" -c "Set :CFBundleVersion $version" "$plist"
 codesign --force --deep --sign - "$stage/slot.app"
 codesign --verify --deep --strict "$stage/slot.app"
-ln -s /Applications "$stage/Applications"
-out="build/slot-$version-mac-$arch.dmg"
-mkdir -p build
-hdiutil create -quiet -ov -volname slot -srcfolder "$stage" -format UDZO "$out"
+out="${OUT:-build}/slot-$version-mac-$arch.dmg"
+build/installers/venv/bin/python tools/installers/mac.py "$stage/slot.app" "$out"
 echo "$out"

@@ -298,6 +298,7 @@ class StoreTest {
         val shot = slot.screenshot(DroppedFile(File(folder(), "s.png").apply { writeBytes(intake.facts.icon!!.foreground) }))!!
         slot.editListing(app.id, app.listing.copy(name = "Tide", summary = "Tides at a glance", description = "Shows the tide.", pictures = listOf(shot), categories = listOf("weather", "sailing"), website = "https://example.org", license = "MIT"))
         slot.editNotes(app.id, "First.")
+        slot.update { s -> s.withApp(s.app(app.id)!!.let { it.copy(draft = it.draft!!.copy(nips = listOf("01", "46"))) }) }
         val apk = File(folder(), "app.apk")
         (slot.platform.storage as dev.slot.core.jvm.FileStorage).file(app.draft!!.file.name).copyTo(apk)
         slot.publish(app.id)
@@ -309,11 +310,12 @@ class StoreTest {
             com.vitorpamplona.quartz.nip01Core.relay.filters.Filter(kinds = listOf(30063, 3063), tags = mapOf("i" to listOf(app.id)), authors = listOf(me.id)),
         )
         val ours = records().associateBy { it.kind }
+        assertEquals(listOf("01", "46"), slot.state.value.app(app.id)!!.live!!.nips, "kept for the next version")
         val dir = apk.parentFile
         File(dir, "icon.png").writeBytes(intake.facts.icon!!.foreground)
         File(dir, "notes.md").writeText("First.")
         File(dir, "zapstore.yaml").writeText(
-            "name: Tide\nsummary: Tides at a glance\ndescription: Shows the tide.\nrelease_source: ./app.apk\nicon: ./icon.png\nimages: [./icon.png]\ntags: [weather, sailing]\nwebsite: https://example.org\nlicense: MIT\nrelease_notes: ./notes.md\n",
+            "name: Tide\nsummary: Tides at a glance\ndescription: Shows the tide.\nrelease_source: ./app.apk\nicon: ./icon.png\nimages: [./icon.png]\ntags: [weather, sailing]\nwebsite: https://example.org\nlicense: MIT\nrelease_notes: ./notes.md\nsupported_nips: [\"46\", \"01\"]\n",
         )
         delay(1100)
         val p = ProcessBuilder(zsp.path, "publish", "--json", "--quiet", "--skip-preview", "--no-compress", "--skip-metadata", "--overwrite-release", "--overwrite-app-event", "zapstore.yaml").directory(dir).redirectErrorStream(true)
