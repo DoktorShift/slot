@@ -103,12 +103,12 @@ class JourneyTest {
     private inner class Person(val test: SkikoComposeUiTest, val name: String) {
         private var n = 0
         fun seen(text: String) = test.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty()
-        fun waitFor(text: String) {
-            try { test.waitUntil(timeoutMillis = 30_000L) { seen(text) } } catch (e: Throwable) { look("stuck"); throw AssertionError("“$text” never appeared; see $name stuck", e) }
+        fun waitFor(text: String, ready: () -> Boolean = { seen(text) }) {
+            try { test.waitUntil(timeoutMillis = 30_000L) { ready() } } catch (e: Throwable) { look("stuck"); throw AssertionError("“$text” never appeared; see $name stuck", e) }
         }
         fun tap(text: String) {
-            waitFor(text)
             val node = test.onAllNodes((hasText(text, substring = true) or hasContentDescription(text, substring = true)) and hasClickAction())
+            waitFor(text) { node.fetchSemanticsNodes().isNotEmpty() }
             try { node[0].performScrollTo() } catch (_: AssertionError) { }
             node[0].performClick()
             test.waitForIdle()
