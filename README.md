@@ -221,17 +221,6 @@ Yes. Choose *Connect a profile*. Your key stays where it is, and slot asks there
 
 </details>
 
-## Good to know about version 0.6.0
-
-slot is young, and you should know what that means:
-
-- It has published one real app so far: itself. Everything else was tested against a copy of Zapstore's server and simulated signer apps.
-- The message for your AI was tried with two small sample projects, not yet with every kind of project and every AI.
-- We haven't tested the Android version on real phones ourselves yet.
-- The versions for Windows and Linux are new. We tried them in simulated systems, not yet on real computers.
-
-So start with an app you can afford to experiment with. Something doesn't work? [Tell us](../../issues), in your own words.
-
 ## Look inside, join in
 
 The whole code is here. [DEVELOPERS.md](DEVELOPERS.md) explains how slot works and how to build it, [CONTRIBUTING.md](CONTRIBUTING.md) how to take part. You can help without writing code, too.
