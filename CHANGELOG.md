@@ -2,8 +2,13 @@
 
 The newest version is at the top. Zapstore shows its part as "What's new", so every line is written for the people who use slot.
 
-## [Unreleased]
+## [0.6.0] - 2026-12-26
 
+- See what's changed this week on your app's page. Open Insights to compare four weeks of comments and releases
+- Search conversations, see which comments still need an answer or pick a version to read its feedback
+- Keep the conversation list beside your replies on a wide screen. On a phone, each conversation has room of its own
+- Close a reply and come back to your draft while slot stays open
+- If you publish on GitHub, you can check how often people downloaded each installer from your public repository
 - A package can say which Nostr standards your app speaks. slot passes it on to Zapstore and remembers it for the next version
 
 ## [0.5.1] - 2026-12-25

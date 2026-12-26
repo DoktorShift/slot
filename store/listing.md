@@ -34,7 +34,8 @@ Du hast eine Android-App gebaut, vielleicht mit einem KI-Werkzeug, vielleicht Ze
 
 **Hör, was die Leute sagen**
 
-- Lies Kommentare, antworte und rede mit
+- Vergleiche Kommentare und Veröffentlichungen der letzten vier Wochen
+- Finde offene Fragen, lies die Kommentare zu einer bestimmten Version und antworte direkt
 - Empfange kleine Dankeschöns direkt in deiner eigenen Wallet
 
 slot ist kostenlos und läuft auch auf Mac, Windows und Linux.

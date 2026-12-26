@@ -221,7 +221,7 @@ Yes. Choose *Connect a profile*. Your key stays where it is, and slot asks there
 
 </details>
 
-## Good to know about version 0.5.1
+## Good to know about version 0.6.0
 
 slot is young, and you should know what that means:
 
