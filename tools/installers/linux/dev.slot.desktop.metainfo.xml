@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>dev.slot.desktop</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>LicenseRef-MPL-2.0-Commons-Clause=https://github.com/DoktorShift/slot/blob/main/LICENSE</project_license>
+  <name>slot</name>
+  <summary>Put the Android app you built into Zapstore</summary>
+  <summary xml:lang="de">Bring deine Android-App in den Zapstore</summary>
+  <developer id="dev.slot"><name>slot</name></developer>
+  <description>
+    <p>You made an Android app, maybe with an AI tool, maybe line by line. slot takes the file, puts it on Zapstore and looks after it from then on.</p>
+    <p xml:lang="de">Du hast eine Android-App gebaut, vielleicht mit einem KI-Werkzeug, vielleicht Zeile für Zeile. slot nimmt die Datei, bringt sie in den Zapstore und kümmert sich danach um sie.</p>
+    <ul>
+      <li>slot checks your file and tells you in plain words if something is missing</li>
+      <li xml:lang="de">slot prüft deine Datei und sagt dir verständlich, wenn etwas fehlt</li>
+      <li>Updates, comments and pictures in one place</li>
+      <li xml:lang="de">Updates, Kommentare und Bilder an einem Ort</li>
+      <li>One recovery file brings everything back on a new device</li>
+      <li xml:lang="de">Eine Sicherungsdatei bringt auf einem neuen Gerät alles zurück</li>
+    </ul>
+  </description>
+  <launchable type="desktop-id">dev.slot.desktop.desktop</launchable>
+  <icon type="stock">dev.slot.desktop</icon>
+  <url type="homepage">https://github.com/DoktorShift/slot</url>
+  <url type="bugtracker">https://github.com/DoktorShift/slot/issues</url>
+  <branding>
+    <color type="primary" scheme_preference="light">#dce9e2</color>
+    <color type="primary" scheme_preference="dark">#17463a</color>
+  </branding>
+  <categories><category>Development</category></categories>
+  <content_rating type="oars-1.1"/>
+  <releases><release version="@VERSION@" date="@DATE@"/></releases>
+</component>

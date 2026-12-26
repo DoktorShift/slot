@@ -3,7 +3,7 @@
 1. Raise `slot.version` and `slot.versionCode` in `gradle.properties`.
 2. Restart the test store and run the tests ([testing](testing.md)).
 3. If libraries changed, run `./gradlew -I tools/libraries.init.gradle.kts slotDeps --no-configuration-cache` and bring `licenses.txt` up to date.
-4. Build each package on its own system. The commands are in [DEVELOPERS.md](../DEVELOPERS.md). There is no CI, on purpose.
+4. Build the packages. The commands are in [DEVELOPERS.md](../DEVELOPERS.md), and one Mac can make all of them. There is no CI, on purpose.
 5. Sign, then try each package on a real device before anyone else gets it.
 
 ## Signing
@@ -13,10 +13,33 @@ Keys never go into this folder.
 | Package | What it needs |
 | --- | --- |
 | Android | A key of slot's own, given through `SLOT_KEYSTORE`, `SLOT_KEYSTORE_PASSWORD`, `SLOT_KEY_ALIAS` and, if different, `SLOT_KEY_PASSWORD`. Keep it for good: without it nobody can update slot. slot can make one and publish itself |
-| Mac | An Apple Developer ID and notarisation. Without them macOS warns people when they open slot |
-| Windows | A code signing certificate. Without it Windows warns people when they install slot |
+| Mac | An Apple Developer ID and notarisation. Without them macOS warns people when they open slot. The page on the disk image and the README show how to go on |
+| Windows | A code signing certificate. Without it Windows warns people when they install slot, and Smart App Control blocks it. The README shows how to go on |
 | Linux | Nothing |
 | Web | Any host with HTTPS that serves `.wasm` as `application/wasm` |
+
+## slot's own page on Zapstore
+
+[zapstore.yaml](../zapstore.yaml) holds everything: texts, keywords, pictures and the Nostr standards slot speaks. [CHANGELOG.md](../CHANGELOG.md) brings the "What's new" of the newest version. Bring both up to date with every release, then run `tools/zapstore-package.sh` with the signed APK in `build` and choose the ZIP in slot as the next version. slot fills what is missing on the page, but never replaces a text that is already there. To change those, edit the page in slot.
+
+## Installers
+
+`tools/installers/build.sh` makes them all. What each one does:
+
+- **Mac** (`mac.py`): a disk image with slot, the Applications folder and a page that helps past the warning. slot goes in exactly as it was built. Never let a tool hide its `.app` ending: that leaves a mark on the app, and its seal is no longer valid.
+- **Windows** (`windows.nsi`): installs for the person who starts it, without an administrator. `/S` installs silently. slot itself is put together from its parts, Temurin's Java for Windows and the starter from the same Java (`app.sh`).
+- **Linux** (`linux.py`): a `.deb` for Ubuntu, Mint and Debian, and an `.AppImage` for the others. Both hold the same program.
+
+**Removing slot must never remove what people made with it.** Their keys are in `%APPDATA%\slot`, `~/Library/Application Support/slot` or `~/.local/share/slot`. No installer touches those folders.
+
+The pictures come from `tools/blender/installer_scenes.py`. After a change, render the scenes `carry`, `hello` and `rest`, and `mac1`, `mac2`, `win1` and `win2` in both languages, name the files like `mac1-en.png`, and take them over:
+
+```
+blender -b --factory-startup -P tools/blender/installer_scenes.py -- --scene mac1 --lang en --res 880 --samples 56 --density 0.8 --out renders/mac1-en.png
+python3 tools/installers/artwork.py pack renders
+```
+
+`carry` needs `--res 620 --aspect 2.6`, `hello` and `rest` need `--res 1000 --aspect 0.9`, all three with `--density 1`.
 
 ## Store pictures
 

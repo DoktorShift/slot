@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
+  <mime-type type="application/x-slot-recovery">
+    <comment>slot recovery file</comment>
+    <comment xml:lang="de">slot-Sicherungsdatei</comment>
+    <icon name="dev.slot.desktop"/>
+    <glob pattern="*.slotrecovery"/>
+  </mime-type>
+  <mime-type type="application/x-android-app-bundle">
+    <comment>Android app bundle</comment>
+    <comment xml:lang="de">Android-App-Paket</comment>
+    <glob pattern="*.aab" weight="60"/>
+  </mime-type>
+</mime-info>

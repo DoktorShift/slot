@@ -59,13 +59,11 @@ SLOT_HOME=/tmp/slot-trial SLOT_TEST_RELAY=ws://localhost:3334 SLOT_TEST_FILES=ht
 
 | Command | Result |
 | --- | --- |
-| `tools/package-mac.sh` | `build/slot-<version>-mac-arm64.dmg` |
-| `./gradlew :desktopApp:packageMsi` | Windows installer, on Windows |
-| `./gradlew :desktopApp:packageDeb` or `packageRpm` | Linux package, on Linux |
+| `tools/installers/build.sh` | All installers for computers, made on a Mac: `.dmg`, Windows setup, `.deb` and `.AppImage` in `build`. Name `mac`, `windows` or `linux` to get only that one |
 | `./gradlew :androidApp:assembleRelease` | APK, signed when `SLOT_KEYSTORE` is set |
 | `./gradlew :webApp:wasmJsBrowserDistribution` | Static files in `webApp/build/dist/wasmJs/productionExecutable` |
 
-There is no CI. Releases are built by hand, see [docs/releasing.md](docs/releasing.md). The Windows and Linux packages haven't been built yet.
+There is no CI. Releases are built by hand, see [docs/releasing.md](docs/releasing.md).
 
 ## What works where
 

@@ -1,0 +1,16 @@
+[Desktop Entry]
+Type=Application
+Name=slot
+GenericName=App Publisher
+GenericName[de]=Apps veröffentlichen
+Comment=Publish and look after your Android apps
+Comment[de]=Android-Apps veröffentlichen und pflegen
+Exec=slot %f
+Icon=dev.slot.desktop
+Terminal=false
+Categories=Development;
+Keywords=Android;APK;Zapstore;publish;
+Keywords[de]=Android;APK;Zapstore;veröffentlichen;
+MimeType=application/x-slot-recovery;application/vnd.android.package-archive;application/x-android-app-bundle;
+StartupNotify=true
+StartupWMClass=dev-slot-desktop-MainKt

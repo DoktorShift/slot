@@ -10,11 +10,18 @@ kotlin { jvmToolchain(21) }
 
 dependencies {
     implementation(project(":ui"))
-    implementation(compose.desktop.currentOs)
+    // -Pslot.for=windows or linux collects what those systems need, see tools/installers.
+    implementation(when (providers.gradleProperty("slot.for").orNull) { "windows" -> compose.desktop.windows_x64; "linux" -> compose.desktop.linux_x64; else -> compose.desktop.currentOs })
     implementation(libs.coroutines.swing)
     testImplementation(kotlin("test-junit"))
     testImplementation("org.jetbrains.compose.ui:ui-test-junit4:${libs.versions.compose.get()}")
     testImplementation(libs.coroutines.test)
+}
+
+/** Everything slot needs to run, without a Java runtime, for tools/installers. */
+tasks.register<Sync>("parts") {
+    from(tasks.jar, configurations.runtimeClasspath)
+    into(layout.buildDirectory.dir(providers.gradleProperty("slot.for").map { "parts/$it" }.orElse("parts/here")))
 }
 
 compose.desktop.application {
