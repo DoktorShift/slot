@@ -18,6 +18,10 @@ object Icons {
 
     private fun circle(x: Number, y: Number, r: Number) = "M${x.toFloat() - r.toFloat()} ${y}a$r $r 0 1 0 ${r.toFloat() * 2} 0a$r $r 0 1 0 ${r.toFloat() * -2} 0"
 
+    val Chart by line("chart", "M4 20h16", "M6 16v-5M12 16V4M18 16V8")
+    val Bubble by line("bubble", "M5 18C3 16 2.5 14 2.5 11.5C2.5 6.5 6.7 3 12 3S21.5 6.5 21.5 11.5S17.5 20 12 20Q10 20 8.5 19.5L4 21Z", "M8 10h8M8 14h5")
+    val Refresh by line("refresh", "M20 6v5h-5", "M20 11a8 8 0 1 0-1.6 6")
+    val Search by line("search", circle(10, 10, 6.5), "M15 15L21 21")
     val Back by line("back", "M19 12H5", "M11.5 5.5L5 12l6.5 6.5", mirror = true)
     val Forward by line("forward", "M9 5.5l6.5 6.5L9 18.5", mirror = true)
     val Close by line("close", "M6 6l12 12", "M18 6L6 18")

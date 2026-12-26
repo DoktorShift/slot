@@ -5,9 +5,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.unit.dp
 import dev.slot.core.model.Access
@@ -28,10 +29,10 @@ import dev.slot.ui.res.*
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
 
@@ -75,6 +76,8 @@ class Ui(
     }
 
     inner class Conversation(private val id: String, val publisher: String?, val address: String?) {
+        // Drafts stay on this device for the visit, including when switching between a list and a thread.
+        val drafts = mutableStateMapOf<String, String>()
         var feedback by mutableStateOf<Feedback?>(null)
             private set
         var loading by mutableStateOf(false)
@@ -84,12 +87,17 @@ class Ui(
 
         fun refresh() {
             if (loading) return
+            val before = feedback?.comments.orEmpty().mapTo(mutableSetOf()) { it.id }
             loading = true
             scope.launch {
                 try {
                     val read = withContext(Dispatchers.Default) { readFeedback(id) }
                     failed = read == null
-                    if (read != null) feedback = read
+                    if (read != null) {
+                        // A reply sent while the relays were catching up must survive this read.
+                        val sent = feedback?.comments.orEmpty().filter { it.fromMe && it.id !in before }
+                        feedback = sent.asReversed().fold(read) { result, comment -> result.with(comment) }
+                    }
                 } catch (e: Exception) {
                     if (e is CancellationException) throw e
                     failed = true

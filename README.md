@@ -42,8 +42,8 @@ You have a project, but nothing you could install on a phone? That's the step wh
 - **No account, no server.** Your work stays on your device until you publish.
 - **You can stop any time.** slot remembers where you were.
 - **Updates are easy.** Add the new file, say what changed, done. You always see which version is live and what came before.
-- **See your progress.** Open a published app and tap *Insights* to see four weeks of releases and comments. See which versions people wrote about and how many profiles joined in.
-- **People can answer.** Read what they say about each version, join the conversation, and receive a small thank-you in Bitcoin, straight to your own wallet.
+- **See your progress.** Open a published app and tap *Insights* to see four weeks of releases and comments. Choose a week to compare it with the week before, or tap a version to read its comments.
+- **Join the conversation.** Open *Comments* to find a person, a phrase or a version. *No reply yet* shows comments where slot hasn’t found a direct reply from your profile. You can also receive a small thank-you in Bitcoin, straight to your own wallet.
 - **It's free.** slot takes no share of anything.
 
 ## Get slot

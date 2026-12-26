@@ -7,6 +7,7 @@ import dev.slot.core.net.Feedback
 import dev.slot.core.net.GitHubDownloads
 import dev.slot.core.net.GitHubFile
 import dev.slot.core.net.Insights
+import dev.slot.core.net.conversations
 import kotlinx.coroutines.runBlocking
 import dev.slot.core.net.ThankYou
 import kotlin.test.Test
@@ -54,6 +55,26 @@ class InsightsTest {
         assertEquals(3, replies.unassigned)
         assertEquals(listOf(1, 0, 0), releases.map(replies::forVersion))
         assertEquals(21L, replies.sats)
+    }
+
+    @Test fun aReplyUpdatesTheRightFilterWithoutLosingItsParent() {
+        val root = comment(1, "1")
+        fun reply(id: Int, mine: Boolean): Comment {
+            val tags = arrayOf(arrayOf("e", root.id), arrayOf("k", "1111"), arrayOf("v", "2"))
+            val event = CommentEvent(id.toString().padStart(64, '0'), "c".repeat(64), now + id, tags, "Harbour", "0".repeat(128))
+            return Comment(event, if (mine) "Studio" else "Mira", null, mine)
+        }
+        val followUp = reply(2, false)
+        val feedback = Feedback(listOf(root, followUp), emptyList(), emptyList())
+        val answered = feedback.with(reply(3, true)).conversations().single()
+        assertEquals(root, answered.thread.voice)
+        assertEquals(listOf(followUp), answered.waiting)
+        assertEquals(followUp, answered.match("mIRA", true, "2"))
+        assertEquals(followUp, answered.match("harbour", false, "2"))
+        assertNull(answered.match("Studio", true, null))
+        assertNull(answered.match("", true, "1"))
+        assertNull(answered.match("Mira", false, "1"))
+        assertEquals(2, feedback.conversations().single().waiting.size)
     }
 
     @Test fun onlyExplicitPublicRepositoryLinksReachGitHub() = runBlocking {

@@ -5,10 +5,11 @@ import dev.slot.core.model.Release
 private const val WEEK = 7 * 24 * 60 * 60L
 
 /** Four equal windows, oldest first. Each includes its end and excludes the preceding window's end. */
-class Weeks(times: List<Long>, now: Long) {
-    val counts = (3 downTo 0).map { ago ->
-        val end = now - ago * WEEK
-        times.count { it > end - WEEK && it <= end }
+class Weeks(times: List<Long>, private val now: Long) {
+    fun end(index: Int) = now - (3 - index) * WEEK
+    fun start(index: Int) = end(index) - WEEK
+    val counts = (0..3).map { index ->
+        times.count { it > start(index) && it <= end(index) }
     }
     val recent = counts.last()
     val previous = counts[2]
