@@ -330,6 +330,64 @@ profile_saved|Profile saved|Profil gesichert
 error_unsent|Nobody could be reached to save this. Try again in a moment.|Es war niemand erreichbar, um das zu sichern. Versuche es gleich noch einmal.
 field_description_hint|English reaches the most people. Lists and **bold** text work too.|Auf Englisch erreichst du die meisten Leute. Listen und **fetter** Text gehen auch.
 paste|Paste|Einfügen
+insights|Insights|Einblicke
+insight_first|One version published|Eine Version veröffentlicht
+insight_many|%1$d versions published|%1$d Versionen veröffentlicht
+insight_latest|Latest · %1$s|Zuletzt · %1$s
+insight_versions|Versions|Versionen
+insight_comments|Comments|Kommentare
+insight_trend|%1$d comments in 7 days|%1$d Kommentare in 7 Tagen
+insight_trend_one|1 comment in 7 days|1 Kommentar in 7 Tagen
+insight_period|Last 28 days|Letzte 28 Tage
+insight_week|Last 7 days|Letzte 7 Tage
+insight_check|Refresh|Aktualisieren
+insight_wait|Looking for comments…|Suche nach Kommentaren …
+insight_cached|Couldn’t refresh. Showing the last comments found.|Aktualisieren fehlgeschlagen. Du siehst die zuletzt gefundenen Kommentare.
+insight_no_words|No comments from other profiles here yet. Share your app’s link and ask what people think.|Hier gibt es noch keine Kommentare von anderen Profilen. Teile den Link zu deiner App und frag nach ihrer Meinung.
+insight_limited|The latest 200 posts cover less than four weeks, so there’s no fair weekly comparison yet.|Die letzten 200 Beiträge reichen keine vier Wochen zurück. Für einen fairen Wochenvergleich fehlen Daten.
+insight_more_files|Show more files|Mehr Dateien anzeigen
+insight_scope|Counts include comments and replies from other profiles that slot could find, up to 200 posts. Some may be missing.|slot zählt gefundene Kommentare und Antworten anderer Profile aus bis zu 200 Beiträgen. Manche können fehlen.
+insight_thanks|Verified thank-yous|Bestätigte Dankeschöns
+insight_by_version|Comments by version|Kommentare nach Version
+insight_other|No clear version|Nicht eindeutig zugeordnet
+insight_more|Show more versions|Mehr Versionen anzeigen
+insight_private|Zapstore keeps installs private and doesn’t share download counts.|Installationen bleiben privat. Zapstore gibt keine Downloadzahlen weiter.
+insight_tech|For developers|Für Entwickler
+insight_build|Build number|Build-Nummer
+insight_hash|APK SHA-256|APK-SHA-256
+insight_github|GitHub downloads|GitHub-Downloads
+insight_repository|Public repository link|Link zum öffentlichen Repository
+insight_github_ask|Check GitHub|Auf GitHub nachsehen
+insight_github_note|Ask GitHub about installers in up to five recent public releases. Repeat downloads count. These files can differ from the one on Zapstore.|Frage GitHub nach Installationsdateien aus bis zu fünf aktuellen öffentlichen Versionen. Mehrfache Downloads zählen mit. Die Dateien können sich von der auf Zapstore unterscheiden.
+insight_github_failed|Couldn’t load the counts. Check that the repository is public or try again later.|Die Zahlen ließen sich nicht laden. Prüfe, ob das Repository öffentlich ist, oder versuche es später erneut.
+insight_github_none|No APK, DMG, EXE, MSI, DEB or AppImage files found in these releases.|In diesen Versionen wurden keine APK-, DMG-, EXE-, MSI-, DEB- oder AppImage-Dateien gefunden.
+insight_github_link|Use a link like https://github.com/owner/project|Verwende einen Link wie https://github.com/name/projekt
+inbox_all|All|Alle
+inbox_open|No reply yet|Ohne Antwort
+inbox_read|Read comments|Kommentare lesen
+inbox_show|All conversations|Alle Gespräche
+inbox_search|Search comments|Kommentare suchen
+inbox_reset|Clear filters|Filter löschen
+inbox_nothing|No conversations match.|Keine passenden Gespräche.
+inbox_answered|You’ve replied to every comment shown here.|Du hast auf alle Kommentare hier geantwortet.
+inbox_any|All versions|Alle Versionen
+inbox_thread|Conversation|Gespräch
+inbox_draft|Draft|Entwurf
+inbox_replying|Reply to %1$s|Antwort an %1$s
+inbox_more|More actions for %1$s|Weitere Aktionen für %1$s
+inbox_replies|%1$d replies|%1$d Antworten
+inbox_one|1 reply|1 Antwort
+inbox_to|To %1$s|An %1$s
+inbox_unavailable|This conversation is no longer available.|Dieses Gespräch ist nicht mehr verfügbar.
+insight_then|%1$d in the previous 7 days|%1$d in den 7 Tagen davor
+insight_people|Comments from %1$d profiles|Kommentare von %1$d Profilen
+insight_person|Comments from one profile|Kommentare von einem Profil
+insight_week_1|Week 1|Woche 1
+insight_week_2|Week 2|Woche 2
+insight_week_3|Week 3|Woche 3
+insight_week_4|Week 4|Woche 4
+insight_selected|%1$s to %2$s|%1$s bis %2$s
+insight_explain|About these numbers|Über diese Zahlen
 talk_title|What people say|Was andere sagen
 talk_none|No comments yet. People write them on your app’s page in Zapstore.|Noch keine Kommentare. Sie entstehen auf der Seite deiner App bei Zapstore.
 talk_offline|Comments couldn’t be loaded.|Die Kommentare konnten nicht geladen werden.

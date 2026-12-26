@@ -7,16 +7,18 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.unit.dp
 import dev.slot.core.model.Access
 import dev.slot.core.model.Profile
 import dev.slot.core.model.Recovery
 import dev.slot.core.model.SlotApp
+import dev.slot.core.net.Comment
 import dev.slot.core.net.Destination
 import dev.slot.core.net.Feedback
+import dev.slot.core.net.GitHubDownloads
 import dev.slot.core.net.SignerProblem
 import dev.slot.core.net.StoreUnreachable
 import dev.slot.core.platform.PickedFile
@@ -26,16 +28,22 @@ import dev.slot.core.publish.Slot
 import dev.slot.ui.res.*
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
 
 val LocalUi = staticCompositionLocalOf<Ui> { error("no ui") }
 
 /** Shared by all screens: where we are, and how to do things that take a moment or may fail. */
-class Ui(val slot: Slot, val host: Host, val scope: CoroutineScope, val snacks: SnackbarHostState) {
+class Ui(
+    val slot: Slot, val host: Host, val scope: CoroutineScope, val snacks: SnackbarHostState,
+    val github: GitHubDownloads = GitHubDownloads(slot),
+    private val readFeedback: suspend (String) -> Feedback? = slot::feedback,
+) {
     val nav = Navigator()
 
     /** Pictures that are open over everything else. */
@@ -58,8 +66,51 @@ class Ui(val slot: Slot, val host: Host, val scope: CoroutineScope, val snacks: 
         if (to.store || !touch && to.written && to.doubts.isEmpty()) host.open(to.url) else asking = to
     }
 
-    /** What people said when slot last looked, so that a page never starts empty again. */
-    val talks = mutableStateMapOf<String, Feedback>()
+    // The conversation and Insights share a single read, even during a page transition.
+    private val talks = mutableMapOf<String, Conversation>()
+
+    fun conversation(app: SlotApp, profile: Profile?): Conversation {
+        val old = talks[app.id]
+        if (old != null && old.publisher == app.profileId && old.address == profile?.lightning) return old
+        return Conversation(app.id, app.profileId, profile?.lightning).also { talks[app.id] = it }
+    }
+
+    inner class Conversation(private val id: String, val publisher: String?, val address: String?) {
+        // Drafts stay on this device for the visit, including when switching between a list and a thread.
+        val drafts = mutableStateMapOf<String, String>()
+        var feedback by mutableStateOf<Feedback?>(null)
+            private set
+        var loading by mutableStateOf(false)
+            private set
+        var failed by mutableStateOf(false)
+            private set
+
+        fun refresh() {
+            if (loading) return
+            val before = feedback?.comments.orEmpty().mapTo(mutableSetOf()) { it.id }
+            loading = true
+            scope.launch {
+                try {
+                    val read = withContext(Dispatchers.Default) { readFeedback(id) }
+                    failed = read == null
+                    if (read != null) {
+                        // A reply sent while the relays were catching up must survive this read.
+                        val sent = feedback?.comments.orEmpty().filter { it.fromMe && it.id !in before }
+                        feedback = sent.asReversed().fold(read) { result, comment -> result.with(comment) }
+                    }
+                } catch (e: Exception) {
+                    if (e is CancellationException) throw e
+                    failed = true
+                } finally {
+                    loading = false
+                }
+            }
+        }
+
+        fun sent(comment: Comment) {
+            feedback = feedback?.with(comment)
+        }
+    }
 
     /** How much stands at the bottom of the current page, so that messages don't cover it. */
     var lift by mutableStateOf(0.dp)

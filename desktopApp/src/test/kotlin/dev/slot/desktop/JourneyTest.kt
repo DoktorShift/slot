@@ -1,5 +1,10 @@
 package dev.slot.desktop
 
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.graphics.toAwtImage
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SkikoComposeUiTest
@@ -14,13 +19,30 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.unit.Density
+import com.vitorpamplona.quartz.nip22Comments.CommentEvent
 import dev.slot.core.desktop.DesktopPlatform
 import dev.slot.core.desktop.DroppedFile
+import dev.slot.core.model.Profile
+import dev.slot.core.model.Release
+import dev.slot.core.model.SlotApp
+import dev.slot.core.model.SlotState
 import dev.slot.core.model.Theme
+import dev.slot.core.net.Comment
+import dev.slot.core.net.Feedback
+import dev.slot.core.net.GitHubDownloads
 import dev.slot.core.net.StoreConfig
 import dev.slot.core.platform.PickedFile
 import dev.slot.core.publish.Slot
+import dev.slot.ui.AppScreen
 import dev.slot.ui.Host
+import dev.slot.ui.InsightsScreen
+import dev.slot.ui.CommentsScreen
+import dev.slot.ui.LocalCompact
+import dev.slot.ui.LocalHost
+import dev.slot.ui.LocalSlot
+import dev.slot.ui.LocalUi
+import dev.slot.ui.Route
+import dev.slot.ui.SlotTheme
 import dev.slot.ui.Pick
 import dev.slot.ui.Pictures
 import dev.slot.ui.SlotWindow
@@ -186,6 +208,138 @@ class JourneyTest {
             onAllNodes(hasText("Take off Zapstore") and hasClickAction()).let { it[it.fetchSemanticsNodes().size - 1].performClick() }
             waitUntil(timeoutMillis = 30_000L) { slot.state.value.app(id)?.removed == true }
             me.look("removed")
+        }
+    }
+
+    /** No server or real keys. A repeatable conversation, then a failed refresh. */
+    @Test fun insights() {
+        val locale = Locale.getDefault()
+        try {
+            for ((width, language) in listOf(390 to Locale.ENGLISH, 980 to Locale.GERMAN, 1024 to Locale.ENGLISH, 340 to Locale.GERMAN)) {
+                Locale.setDefault(language)
+                val de = language == Locale.GERMAN
+                val slot = slot(folder())
+                val host = FakeHost(ArrayDeque(), folder())
+                val now = slot.platform.now()
+                val profile = Profile("a".repeat(64), "Nordwand Studio")
+                val releases = listOf(2, 9, 12, 24).mapIndexed { index, days ->
+                    Release("1.${3 - index}", 4L - index, publishedAt = now - days * 86400L, sha256 = "b".repeat(64), size = 123456)
+                }
+                val app = SlotApp("org.example.tide", "Tide", profile.id, releases = releases)
+                val state = SlotState(profiles = listOf(profile), apps = listOf(app))
+                val names = listOf("Mira Lind", "Theo Park", "Luca", "Alma", "Nadia", "Max", "Ines", "Émile", "Jonas")
+                val lines = if (de) listOf(
+                    "Könnte ich zwei Häfen speichern? Ich wechsle oft zwischen Kiel und Laboe.",
+                    "Ein kleines Sternchen neben jedem Hafen wäre schön.",
+                    "Die neuen Farben sind auf dem Wasser viel besser zu lesen. Danke!",
+                    "Funktioniert die Vorhersage auch ohne Empfang?",
+                    "Heute habe ich zum ersten Mal die Erinnerung ausprobiert. Genau richtig.",
+                    "Gibt es die Gezeiten auch als Widget?",
+                    "Der Kontrast ist jetzt viel besser!",
+                    "Könnt ihr bald auch Helgoland hinzufügen?",
+                ) else listOf(
+                    "Could I save two harbours? I switch between Dover and Ramsgate most weekends.",
+                    "A little star next to each harbour would be lovely.",
+                    "The new colours are so much easier to read out on the water. Thank you!",
+                    "Can I still see the forecast if I lose signal?",
+                    "Tried the tide reminder for the first time this morning. Perfect timing.",
+                    "Any plans for a home screen widget?",
+                    "The higher contrast makes such a difference!",
+                    "Could you add a sunrise time next to the chart?",
+                )
+                fun post(i: Int, at: Long, text: String, reply: Int? = null, mine: Boolean = false): Comment {
+                    val version = releases.firstOrNull { it.publishedAt <= at }?.versionName ?: "1.0"
+                    val tags = if (reply == null) arrayOf(arrayOf("v", version)) else arrayOf(arrayOf("e", reply.toString().padStart(64, '0')), arrayOf("k", "1111"))
+                    val author = if (mine) profile.id else (i % 9).toString().repeat(64)
+                    val event = CommentEvent(i.toString().padStart(64, '0'), author, at, tags, text, "0".repeat(128))
+                    return Comment(event, if (mine) profile.name else names[i % names.size], null, mine)
+                }
+                val comments = List(15) { i ->
+                    val days = listOf(1, 8, 15, 22)[when { i < 8 -> 0; i < 11 -> 1; i < 14 -> 2; else -> 3 }]
+                    post(i, now - days * 86400L - (if (i == 1) -2 else i) * 3600, lines[i % lines.size], if (i == 1) 0 else null)
+                } + post(20, now - 3600, if (de) "Gute Idee! Wäre eine Liste deiner Häfen auf dem Startbildschirm hilfreich?" else
+                    "A favourites list sounds useful. Would you want both tide times on the home screen?", 0, true)
+                val answers = ArrayDeque(listOf(Feedback(comments, emptyList(), emptyList()), null, Feedback(emptyList(), emptyList(), emptyList())))
+                val github = GitHubDownloads {
+                    """[{"tag_name":"v1.3","assets":[{"name":"tide-1.3.apk","download_count":24},{"name":"tide-1.3.dmg","download_count":17}]}]""".encodeToByteArray()
+                }
+                var navigator: dev.slot.ui.Navigator? = null
+                SkikoComposeUiTest(width * 2, 1720, density = Density(2f)).runTest {
+                    setContent {
+                        val scope = rememberCoroutineScope()
+                        val ui = remember {
+                            Ui(slot, host, scope, SnackbarHostState(), github) { answers.removeFirstOrNull() }.apply { nav.go(Route.App(app.id)); navigator = nav }
+                        }
+                        SlotTheme(if (de) Theme.Dark else Theme.Light, true) {
+                            CompositionLocalProvider(LocalUi provides ui, LocalSlot provides slot, LocalHost provides host, LocalCompact provides (width < 600)) {
+                                Surface {
+                                    when (val route = ui.nav.current) {
+                                        is Route.Insights -> InsightsScreen(app, profile)
+                                        is Route.Comments -> CommentsScreen(app, profile, route)
+                                        else -> AppScreen(app, state)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    val me = Person(this, "insights-$width")
+                    me.waitFor(if (de) "8 Kommentare" else "8 comments")
+                    me.look("app")
+                    me.tap(if (de) "Einblicke" else "Insights")
+                    me.waitFor(if (de) "Letzte 28 Tage" else "Last 28 days")
+                    me.look("activity")
+                    me.tap(if (de) "Woche 2" else "Week 2")
+                    assertTrue(me.seen(if (de) "1 in den 7 Tagen davor" else "1 in the previous 7 days"))
+                    me.tap(if (de) "Versionen" else "Versions")
+                    me.look("versions")
+                    me.tap(if (de) "Kommentare lesen" else "Read comments")
+                    me.waitFor("Mira Lind")
+                    me.look("inbox")
+                    if (width < 760) me.tap("Mira Lind")
+                    me.waitFor("Theo Park")
+                    me.look("thread")
+                    me.tap(if (de) "Antwort an Mira" else "Reply to Mira")
+                    me.waitFor(if (de) "Antwort senden" else "Send answer")
+                    me.type(if (de) "Deine Antwort, für alle sichtbar" else "Your answer, visible to everyone", if (de) "Welche Häfen nutzt du?" else "Which harbour do you use most?")
+                    me.look("reply")
+                    if (width < 600) {
+                        me.tap(if (de) "Schließen" else "Close")
+                        me.waitFor(if (de) "Entwurf" else "Draft")
+                        runOnIdle { navigator!!.back() }
+                    } else {
+                        me.tap(if (de) "Abbrechen" else "Cancel")
+                    }
+                    me.tap(if (de) "Ohne Antwort" else "No reply yet")
+                    me.waitFor("Theo Park")
+                    me.look("pending")
+                    val search = onNode(hasSetTextAction())
+                    search.performTextReplacement("no such post")
+                    me.waitFor(if (de) "Keine passenden Gespräche" else "No conversations match")
+                    search.performTextReplacement("Luca")
+                    me.waitFor("Luca")
+                    runOnIdle { navigator!!.back() }
+                    me.waitFor(if (de) "Letzte 28 Tage" else "Last 28 days")
+                    me.tap("1.3")
+                    me.waitFor("Mira Lind")
+                    assertTrue(!me.seen("1.2"))
+                    runOnIdle { navigator!!.back() }
+                    me.tap(if (de) "Für Entwickler" else "For developers")
+                    me.waitFor(if (de) "APK-SHA" else "APK SHA")
+                    me.type(if (de) "Link zum öffentlichen Repository" else "Public repository link", "https://github.com/example/tide")
+                    me.tap(if (de) "Auf GitHub nachsehen" else "Check GitHub")
+                    me.waitFor("tide-1.3.dmg")
+                    onNode(hasText("tide-1.3.dmg")).performScrollTo()
+                    me.look("details")
+                    me.tap(if (de) "Aktualisieren" else "Refresh")
+                    me.waitFor(if (de) "zuletzt gefundenen" else "last comments found")
+                    assertTrue(me.seen(if (de) "9 Profilen" else "9 profiles"))
+                    me.tap(if (de) "Aktualisieren" else "Refresh")
+                    me.waitFor(if (de) "Hier gibt es noch keine" else "No comments from other")
+                    assertTrue(!me.seen(if (de) "Kommentare nach Version" else "Comments by version"))
+                }
+            }
+        } finally {
+            Locale.setDefault(locale)
         }
     }
 

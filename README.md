@@ -42,7 +42,8 @@ You have a project, but nothing you could install on a phone? That's the step wh
 - **No account, no server.** Your work stays on your device until you publish.
 - **You can stop any time.** slot remembers where you were.
 - **Updates are easy.** Add the new file, say what changed, done. You always see which version is live and what came before.
-- **People can answer.** Read what they say about each version, join the conversation, and receive a small thank-you in Bitcoin, straight to your own wallet.
+- **See your progress.** Open a published app and tap *Insights* to see four weeks of releases and comments. Choose a week to compare it with the week before, or tap a version to read its comments.
+- **Join the conversation.** Open *Comments* to find a person, a phrase or a version. *No reply yet* shows comments where slot hasn’t found a direct reply from your profile. You can also receive a small thank-you in Bitcoin, straight to your own wallet.
 - **It's free.** slot takes no share of anything.
 
 ## Get slot
@@ -194,6 +195,15 @@ No. slot publishes to Zapstore. Your app can be in both.
 <summary><b>What do people need to install my app?</b></summary>
 
 An Android phone with Android 10 or newer and the free Zapstore app.
+
+</details>
+
+<details>
+<summary><b>Can I see how many people downloaded my app?</b></summary>
+
+Zapstore doesn’t share download counts. If you also publish on GitHub, open *Insights → For developers*, check the public repository link and press *Check GitHub*. Only then does slot ask GitHub for that repository’s recent releases. You can see downloads for each installer in up to five releases. One person can download a file more than once.
+
+Insights uses the comments and replies slot found from other profiles among the latest 200 posts. Some may be missing. If the posts don’t go back far enough for a fair comparison, slot leaves out the weekly comment chart. Thank-yous appear when slot can verify their receipts.
 
 </details>
 

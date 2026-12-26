@@ -131,7 +131,24 @@ def proud():
     kit.camera((0, -12, 0), (0, 0, -0.75), 78)
 
 
-SCENES = {"hammock": lambda: hammock(False), "swing": lambda: hammock(True), "rest": rest, "proud": proud, "hello": kit.pose_hello, "look": kit.pose_oops}
+def grow():
+    """A small sprout in the sloth’s hands, for the app's progress page."""
+    kit.torso()
+    kit.feet()
+    kit.head((-0.15, -0.12, 0.1), (-3, -9, 0), "happy", "smile")
+    pot = kit.material("pot", "#7840CB", bump=0.16)
+    kit.rounded_box((0, -1.08, -1.87), (1.25, 1, 1.05), pot, 0.28)
+    kit.rounded_box((0, -1.08, -1.41), (1.4, 1.09, 0.24), kit.material("rim", "#AB77ED"), 0.1)
+    stem = kit.material("stem", "#458749")
+    kit.tube([(0, -1.15, -1.31), (0.18, -1.2, -0.95), (0.49, -1.2, -0.72)], [0.06, 0.05, 0.04], stem)
+    for x, z, angle, green in [(-0.15, -0.86, 0.48, "#86BC48"), (0.76, -0.5, -0.62, "#59A045")]:
+        kit.ball((x, -1.22, z), (0.49, 0.13, 0.23), kit.material(green, green, bump=0.15), rot=(0, angle, 0))
+    for side in (-1, 1):
+        kit.arm(side, [(0.62, 0.05, -0.9), (1, -0.5, -1.45), (0.66, -1.34, -1.73)], (-1, -0.45, -0.1))
+    kit.camera((0, -12, 0.45), (0, 0, -0.7), 99)
+
+
+SCENES = {"grow": grow, "hammock": lambda: hammock(False), "swing": lambda: hammock(True), "rest": rest, "proud": proud, "hello": kit.pose_hello, "look": kit.pose_oops}
 
 
 def main():
