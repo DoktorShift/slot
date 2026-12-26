@@ -330,6 +330,43 @@ profile_saved|Profile saved|Profil gesichert
 error_unsent|Nobody could be reached to save this. Try again in a moment.|Es war niemand erreichbar, um das zu sichern. Versuche es gleich noch einmal.
 field_description_hint|English reaches the most people. Lists and **bold** text work too.|Auf Englisch erreichst du die meisten Leute. Listen und **fetter** Text gehen auch.
 paste|Paste|Einfügen
+insights|Insights|Einblicke
+insight_first|One version published|Eine Version veröffentlicht
+insight_many|%1$d versions published|%1$d Versionen veröffentlicht
+insight_latest|Latest release · %1$s|Zuletzt veröffentlicht · %1$s
+insight_versions|Versions|Versionen
+insight_comments|Comments|Kommentare
+insight_profiles|Profiles|Profile
+insight_trend|Last 7 days · %1$d comments|Letzte 7 Tage · %1$d Kommentare
+insight_trend_one|Last 7 days · 1 comment|Letzte 7 Tage · 1 Kommentar
+insight_previous|Previous 7 days · %1$d|7 Tage davor · %1$d
+insight_period|Last 28 days|Letzte 28 Tage
+insight_week|Last 7 days|Letzte 7 Tage
+insight_week_two|7–14 days ago|Vor 7–14 Tagen
+insight_week_three|14–21 days ago|Vor 14–21 Tagen
+insight_week_four|21–28 days ago|Vor 21–28 Tagen
+insight_check|Refresh|Aktualisieren
+insight_wait|Looking for comments…|Suche nach Kommentaren …
+insight_cached|Couldn’t refresh. Showing the last comments found.|Aktualisieren fehlgeschlagen. Du siehst die zuletzt gefundenen Kommentare.
+insight_no_words|No comments from other profiles here yet. Share your app’s link and ask what people think.|Hier gibt es noch keine Kommentare von anderen Profilen. Teile den Link zu deiner App und frag nach ihrer Meinung.
+insight_limited|The latest 200 posts cover less than four weeks, so there’s no fair weekly comparison yet.|Die letzten 200 Beiträge reichen keine vier Wochen zurück. Für einen fairen Wochenvergleich fehlen Daten.
+insight_more_files|Show more files|Mehr Dateien anzeigen
+insight_scope|Counts include comments and replies from other profiles that slot could find, up to 200 posts. Some may be missing.|slot zählt gefundene Kommentare und Antworten anderer Profile aus bis zu 200 Beiträgen. Manche können fehlen.
+insight_thanks|Verified thank-yous|Bestätigte Dankeschöns
+insight_by_version|Comments by version|Kommentare nach Version
+insight_other|No clear version|Nicht eindeutig zugeordnet
+insight_more|Show more versions|Mehr Versionen anzeigen
+insight_private|Zapstore keeps installs private and doesn’t share download counts.|Installationen bleiben privat. Zapstore gibt keine Downloadzahlen weiter.
+insight_tech|For developers|Für Entwickler
+insight_build|Build number|Build-Nummer
+insight_hash|APK SHA-256|APK-SHA-256
+insight_github|GitHub downloads|GitHub-Downloads
+insight_repository|Public repository link|Link zum öffentlichen Repository
+insight_github_ask|Check GitHub|Auf GitHub nachsehen
+insight_github_note|Ask GitHub about installers in up to five recent public releases. Repeat downloads count. These files can differ from the one on Zapstore.|Frage GitHub nach Installationsdateien aus bis zu fünf aktuellen öffentlichen Versionen. Mehrfache Downloads zählen mit. Die Dateien können sich von der auf Zapstore unterscheiden.
+insight_github_failed|Couldn’t load the counts. Check that the repository is public or try again later.|Die Zahlen ließen sich nicht laden. Prüfe, ob das Repository öffentlich ist, oder versuche es später erneut.
+insight_github_none|No APK, DMG, EXE, MSI, DEB or AppImage files found in these releases.|In diesen Versionen wurden keine APK-, DMG-, EXE-, MSI-, DEB- oder AppImage-Dateien gefunden.
+insight_github_link|Use a link like https://github.com/owner/project|Verwende einen Link wie https://github.com/name/projekt
 talk_title|What people say|Was andere sagen
 talk_none|No comments yet. People write them on your app’s page in Zapstore.|Noch keine Kommentare. Sie entstehen auf der Seite deiner App bei Zapstore.
 talk_offline|Comments couldn’t be loaded.|Die Kommentare konnten nicht geladen werden.

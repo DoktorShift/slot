@@ -41,8 +41,6 @@ import dev.slot.core.net.Voice
 import dev.slot.core.net.commentLink
 import dev.slot.core.net.personLink
 import dev.slot.ui.res.*
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 
 /** How many conversations stand on the page before one asks for more. */
 private const val FIRST = 8
@@ -57,20 +55,15 @@ private class Writing(val to: Comment?)
 @Composable
 fun Talk(app: SlotApp, profile: Profile?, looks: Int = 0) {
     val ui = LocalUi.current
-    var round by remember(app.id) { mutableIntStateOf(0) }
-    var loading by remember(app.id) { mutableStateOf(true) }
+    val conversation = ui.conversation(app, profile)
     var most by remember(app.id) { mutableIntStateOf(FIRST) }
     var writing by remember(app.id) { mutableStateOf<Writing?>(null) }
     // What was typed stays when a sheet closes by a slip of the thumb.
     val words = remember(app.id) { mutableStateMapOf<String, String>() }
     val folded = remember(app.id) { mutableStateMapOf<String, Boolean>() }
-    LaunchedEffect(app.id, round, looks) {
-        loading = true
-        // A failed look never takes away what is already on screen.
-        withContext(Dispatchers.Default) { ui.slot.feedback(app.id) }?.let { ui.talks[app.id] = it }
-        loading = false
-    }
-    val t = ui.talks[app.id]
+    LaunchedEffect(conversation, looks) { conversation.refresh() }
+    val loading = conversation.loading
+    val t = conversation.feedback
     Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp)) {
         Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
             Row(Modifier.weight(1f), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
@@ -85,7 +78,7 @@ fun Talk(app: SlotApp, profile: Profile?, looks: Int = 0) {
             if (t != null && profile != null) Small(s(Res.string.talk_write), Icons.Pencil) { writing = Writing(null) }
         }
         if (t == null) {
-            if (!loading) FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), itemVerticalAlignment = Alignment.CenterVertically) { Note(s(Res.string.talk_offline)); Quiet(s(Res.string.retry), { round++ }, Flush) }
+            if (conversation.failed && !loading) FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), itemVerticalAlignment = Alignment.CenterVertically) { Note(s(Res.string.talk_offline)); Quiet(s(Res.string.retry), conversation::refresh, Flush) }
             return@Column
         }
         if (t.thanksSats > 0) Fact(Icons.Heart, s(Res.string.talk_thanks, grouped(t.thanksSats)), Tone.Good)
@@ -103,7 +96,7 @@ fun Talk(app: SlotApp, profile: Profile?, looks: Int = 0) {
     if (w != null && profile != null) Write(app, w.to, words[w.to?.id.orEmpty()].orEmpty(), { words[w.to?.id.orEmpty()] = it }, { writing = null }) { new ->
         words.remove(w.to?.id.orEmpty())
         w.to?.let { folded.remove(it.id) }
-        ui.talks[app.id]?.let { ui.talks[app.id] = it.with(new) }
+        conversation.sent(new)
         writing = null
     }
 }

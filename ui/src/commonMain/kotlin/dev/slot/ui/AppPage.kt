@@ -87,7 +87,8 @@ fun AppScreen(app: SlotApp, state: SlotState) {
             if (app.before != null) Quiet(s(Res.string.changes_undo), { ui.run { ui.slot.undoListing(app.id) } })
         }
         val story: @Composable () -> Unit = {
-            // What people see first in the store comes first here too.
+            if (app.isPublished && !app.missing) InsightsPreview(app, ui.conversation(app, profile))
+            // The pictures and the versions follow in store order.
             if (app.listing.pictures.isNotEmpty()) PictureStrip(app.listing.pictures, app.name)
             else if (app.isPublished && !app.missing) Group { Entry(s(Res.string.pictures_none), s(Res.string.pictures_none_note), Icons.Image, onClick = ::edit) }
             if (app.releases.isNotEmpty()) History(app)

@@ -17,6 +17,7 @@ sealed interface Route {
     data class Setup(val appId: String) : Route
     data class Edit(val appId: String) : Route
     data class App(val appId: String) : Route
+    data class Insights(val appId: String) : Route
     data class Progress(val appId: String) : Route
     data object Profiles : Route
     data class Profile(val id: String) : Route
