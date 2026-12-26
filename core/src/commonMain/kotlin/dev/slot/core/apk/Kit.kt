@@ -7,7 +7,7 @@ import dev.slot.core.model.Listing
  * What an AI or a build job hands over in one ZIP: the app, and next to it what its page in the store needs. The page is described by
  * Zapstore's own `zapstore.yaml`, so the same folder also works with Zapstore's tool for developers. See docs/package.md.
  */
-class Kit internal constructor(private val zip: Zip, internal val app: ZipEntry, val listing: Listing, val notes: String, private val icon: String?, private val shots: List<String>) {
+class Kit internal constructor(private val zip: Zip, internal val app: ZipEntry, val listing: Listing, val notes: String, val nips: List<String>, private val icon: String?, private val shots: List<String>) {
     val hasIcon: Boolean get() = icon != null
     val pictures: Int get() = shots.size
 
@@ -61,7 +61,7 @@ class Kit internal constructor(private val zip: Zip, internal val app: ZipEntry,
             val icon = told.text("icon")?.let(::picture) ?: beside("").firstOrNull { it.substringAfterLast('/').lowercase().startsWith("icon.") }
             val shots = told.list("images").mapNotNull(::picture).ifEmpty { listOf("images", "screenshots").firstNotNullOfOrNull { f -> beside(f).ifEmpty { null } }.orEmpty() }
             val notes = (told.text("release_notes")?.let(::inside) ?: names.firstOrNull { it == join(near, "notes.md") })?.let { runCatching { zip.read(it, 256 * 1024)?.decodeToString() }.getOrNull() }
-            return Kit(zip, app, Page.listing(told), Page.newest(notes.orEmpty()), icon, shots.distinct().take(PICTURES))
+            return Kit(zip, app, Page.listing(told), Page.newest(notes.orEmpty()), Page.nips(told), icon, shots.distinct().take(PICTURES))
         }
 
         /** A ZIP that only wraps another one, as some build services make them. */
@@ -181,6 +181,12 @@ internal object Page {
             website = link("website"), sourceCode = link("repository"), license = text("license").oneLine().take(48),
         )
     }
+
+    /** The Nostr standards an app speaks, as the store writes them: 01, 46, B7. In the order of Zapstore's own tool. */
+    fun nips(told: Map<String, List<String>>): List<String> =
+        told.list("supported_nips").mapNotNull { nip.matchEntire(it.trim().uppercase())?.groupValues?.get(1)?.padStart(2, '0') }.distinct().sorted().take(100)
+
+    private val nip = Regex("""(?:NIP)?[- ]?([0-9A-F]{1,3})""")
 
     private fun String.oneLine() = replace(Regex("\\s+"), " ").trim()
     private val address = Regex("""https://[^\s/]+\.[^\s]+""")

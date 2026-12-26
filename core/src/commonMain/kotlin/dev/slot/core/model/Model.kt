@@ -185,6 +185,8 @@ data class Draft(
     val hints: Set<SealHint> = emptySet(),
     val notes: String = "",
     val addedAt: Long = 0,
+    /** Which Nostr standards the app speaks. Only a package says so, slot never asks. */
+    val nips: List<String> = emptyList(),
 )
 
 @Serializable
@@ -196,6 +198,7 @@ data class Release(
     val sha256: String,
     val size: Long,
     val eventId: String? = null,
+    val nips: List<String> = emptyList(),
 )
 
 @Serializable

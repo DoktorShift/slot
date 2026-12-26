@@ -1,69 +1,8 @@
 # slot's own page on Zapstore
 
-What to put into slot when publishing slot. Copy each part into its field.
+What the page says in English is in [zapstore.yaml](../zapstore.yaml), and "What's new" is in [CHANGELOG.md](../CHANGELOG.md). `tools/zapstore-package.sh` packs both with the pictures and the app into one ZIP for slot.
 
-## Name
-
-slot
-
-## In one sentence
-
-You built an app. slot puts it where people can get it.
-
-## Description
-
-You made an Android app, maybe with an AI tool, maybe line by line. slot takes the file, puts it on Zapstore and looks after it from then on.
-
-**No app file yet? Your AI makes it**
-
-- Copy one message from slot and paste it where you built your app
-- Your AI makes the app file, writes the page for the store and takes the pictures
-- Add the package to slot. Everything is filled in, and you can still change all of it
-
-**No technical knowledge needed**
-
-- Choose the file your app tool gave you. slot checks it and tells you in plain words if something is missing
-- Add a sentence and a few pictures, then press publish
-- See which version is live, which came before and what comes next
-- Bring out an update by adding the new file and saying what changed
-- Name your versions the way you like: 1, 2, 3, the month, cities from A to Z or the Bitcoin block. slot shows you how
-
-**Your app stays yours**
-
-- Your app carries a seal that only you have, so nobody else can replace it
-- One recovery file brings everything back on a new device
-- slot makes sure the file doesn’t get lost, and lets you try it before you need it
-- Publish under several names without ever mixing them up
-- slot has no server and no accounts. What you make stays on your device until you publish it
-
-**Hear from the people who use it**
-
-- Read their comments, answer, and join the conversation
-- Receive small thank-yous straight to your own wallet
-
-slot is free and also runs on Mac.
-
-## Keywords
-
-publishing, developer tools, apps, zapstore
-
-## Website
-
-Leave empty until slot has one.
-
-## Source code link
-
-https://github.com/DoktorShift/slot
-
-## Licence
-
-MPL-2.0 with Commons Clause
-
-## Pictures
-
-`store/pictures/en`, in the order of their numbers. One rope runs through all of them, so the order matters. The screens are slot's own; the apps and names in them are invented.
-
-`banner.jpg` is a wide picture for posts and links. Zapstore has no place for it.
+`pictures/en` holds the pictures in the order of their numbers. One rope runs through all of them, so the order matters. The screens are slot's own; the apps and names in them are invented. `banner.jpg` is a wide picture for posts and links. Zapstore has no place for it.
 
 ---
 
@@ -98,7 +37,7 @@ Du hast eine Android-App gebaut, vielleicht mit einem KI-Werkzeug, vielleicht Ze
 - Lies Kommentare, antworte und rede mit
 - Empfange kleine Dankeschöns direkt in deiner eigenen Wallet
 
-slot ist kostenlos und läuft auch auf dem Mac.
+slot ist kostenlos und läuft auch auf Mac, Windows und Linux.
 
 ## Bilder
 

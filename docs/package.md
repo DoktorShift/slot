@@ -22,6 +22,7 @@ notes.md
 | `icon`, `images` | Only files inside the package, up to 8 pictures in the order given. slot never loads pictures from an address |
 | `release_notes` | What's new. From a list of all changes, slot takes the newest part |
 | `release_source` | Which file is the app, if there are several |
+| `supported_nips` | Which Nostr standards the app speaks. slot asks nobody about it, attaches it to the file and keeps it for the next versions |
 
 Other fields are ignored.
 

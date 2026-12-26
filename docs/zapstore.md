@@ -76,9 +76,9 @@ A package from an AI or a build job can bring all of this along in Zapstore's ow
 | What | Why |
 | --- | --- |
 | `min_allowed_version` | Forces people off an older version. One wrong number locks out everybody |
-| `supported_nip` | Only matters for Nostr apps, and the question would confuse everybody else |
+| Asking for `supported_nip` | Only matters for Nostr apps, and the question would confuse everybody else. slot takes it from a package's `zapstore.yaml` and keeps it (`Page.nips`, `Events.asset`) |
 | Delegates for build servers | They hold a lasting right to publish. slot asks for one approval at a time |
-| `zapstore.yaml` and automatic release sources | They need a public code repository. Zapstore's own `zsp` does this well |
+| Automatic release sources | They need a public code repository. Zapstore's own `zsp` does this well |
 | Download counts | Zapstore doesn't offer them to developers yet |
 
 ## Not tested against the real store

@@ -224,6 +224,7 @@ class Catalog(private val relays: Relays, private val http: HttpClient, private 
             sha256 = asset?.hash().orEmpty(),
             size = asset?.sizeInBytes()?.toLong() ?: 0,
             eventId = e.id,
+            nips = asset?.supportedNips().orEmpty(),
         )
     }
 }
